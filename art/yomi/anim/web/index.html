@@ -204,7 +204,7 @@ function beamTick(){const W=beam.width=innerWidth,H=beam.height=innerHeight;bc.c
   // 달빛 줄기(사용자 지시: 도트 말고 부드럽게 빛나게): 지팡이 끝(좁게) → 글자 상자(넓게), 퍼진 빛 + 밝은 가운데 줄기
   const below=(t+b)/2>ty,ey=below?t:b,cx=(l+r)/2,ang=Math.atan2(ey-ty,cx-tx),nx=-Math.sin(ang),ny=Math.cos(ang);
   const cone=(w0,w1)=>{const hw=(r-l)/2*w1;bc.beginPath();bc.moveTo(tx+nx*w0,ty+ny*w0);bc.lineTo(tx-nx*w0,ty-ny*w0);bc.lineTo(cx-hw,ey);bc.lineTo(cx+hw,ey);bc.closePath()};
-  bc.save();bc.globalCompositeOperation='lighter';const pulse=.85+.15*Math.sin(now*2.4);
+  bc.save();bc.globalCompositeOperation='lighter';const pulse=.9;// 깜빡임(밝아졌다 연해졌다) 없이 일정하게(사용자 지시 2026-12-01)
   let lg=bc.createLinearGradient(tx,ty,cx,ey);lg.addColorStop(0,'rgba(215,195,255,.8)');lg.addColorStop(.5,'rgba(175,145,255,.42)');lg.addColorStop(1,'rgba(205,185,255,.6)');
   bc.filter='blur(7px)';bc.globalAlpha=beamA*pulse;bc.fillStyle=lg;cone(16,1.15);bc.fill();
   let cg=bc.createLinearGradient(tx,ty,cx,ey);cg.addColorStop(0,'rgba(255,252,240,1)');cg.addColorStop(1,'rgba(255,248,230,.7)');
@@ -215,7 +215,7 @@ function beamTick(){const W=beam.width=innerWidth,H=beam.height=innerHeight;bc.c
   // 지팡이 끝 빛무리
   let tg=bc.createRadialGradient(tx,ty,0,tx,ty,34);tg.addColorStop(0,'rgba(255,250,235,.95)');tg.addColorStop(.35,'rgba(210,190,255,.5)');tg.addColorStop(1,'rgba(160,120,255,0)');
   bc.globalAlpha=beamA*pulse;bc.fillStyle=tg;bc.beginPath();bc.arc(tx,ty,34,0,6.2832);bc.fill();bc.restore();
-  sparkle(bc,tx,ty,10+4*Math.sin(now*6),beamA);
+  sparkle(bc,tx,ty,11,beamA);
   if(!paused&&beamOn&&Math.random()<.35){const k=Math.random(),w=((r-l)/2*k+4)*(Math.random()*2-1);motes.push({x:tx+(cx-tx)*k+w*.7,y:ty+(ey-ty)*k,vy:.25+Math.random()*.4,life:40+Math.random()*30,max:70,tw:Math.random()*6,s:3+Math.random()*4})}} motes=motes.filter(m=>m.life>0);for(const m of motes){if(!paused){m.life--;m.y+=m.vy;m.tw+=.3}sparkle(bc,m.x,m.y,m.s*(.7+.3*Math.sin(m.tw)),Math.min(1,m.life/m.max*1.5)*beamA)}
  bc.globalAlpha=1;requestAnimationFrame(beamTick)}
 beamTick();
@@ -445,7 +445,7 @@ if(APP){document.documentElement.classList.add('app');spd.value=110;
 // 안드로이드 → 화면: 글자 선택·해제, 저장 목록, 요미 터치, 글자 선택 메뉴 '기억시키기'
 window.Yomi={
  sel(text,l,t,r,b){lastSel=String(text).slice(0,200);appSel={left:l,top:t,right:r,bottom:b,width:r-l,height:b-t};clearTimeout(endSelTimer);if(state!=='select')startSelect()},
- selEnd(){clearTimeout(endSelTimer);endSelTimer=setTimeout(()=>{if(state==='select'&&!busy){appSel=null;endSelect()}},900)},
+ selEnd(){if(remembering)return;clearTimeout(endSelTimer);endSelTimer=setTimeout(()=>{if(state==='select'&&!busy){appSel=null;endSelect()}},900)},
  clips(json){try{clips=JSON.parse(json)||[];renderClips()}catch(e){}},
  pick(t){pickClip(String(t))},closeClip(){if(open)closeClip()},
  scale(pct){document.documentElement.style.setProperty('--ys',(Math.max(50,Math.min(150,+pct||100))/100).toString())},
@@ -454,17 +454,21 @@ window.Yomi={
   tapT=setTimeout(()=>{const n=tapN;tapN=0;if(busy)return;if(n===2){openClip();return}if(state==='select')save(lastSel);else if(state==='doze'){wake().then(standIdle)}},300)},
  // 길게 눌러 끌어 옮기기(놓은 자리 유지)
  dragStart(){cancel();clearInterval(flailT);if(has('ck_L'))show('ck_L');flailN=0;// 많이 당기면 당겨지는 쪽으로 팔을 번갈아 위아래로 휘적임
-  flailT=setInterval(()=>{if(!dragging||!dragFar)return;const a='ck_'+dragSide+'a',b='ck_'+dragSide+'b';if(has(a)&&has(b))show(flailN++%2?b:a);else if(has('ck_'+dragSide))show('ck_'+dragSide)},T(130));if(state==='select')beamOn=false;if(has('ck_mL'))show('ck_mL');clearTimeout(tapT);tapN=0;stopCycle();clearTimeout(idleTimer);dragging=true;const r=yomi.getBoundingClientRect(),s=stage.getBoundingClientRect();dragO={x:r.left-s.left,y:s.bottom-r.bottom};yomi.classList.add('held')},
+  flailT=setInterval(()=>{if(!dragging||!dragFar)return;const s='ck_'+dragSide,cyc=[s+'a',s+'ab',s+'b',s+'ab'].filter(has);if(flailN===0&&has(s+'m')){show(s+'m');flailN++;return}if(cyc.length)show(cyc[flailN++%cyc.length]);else if(has(s))show(s)},T(90));// 중간 장면 넣어 a→가운데→b→가운데 순서
+  if(state==='select')beamOn=false;clearTimeout(tapT);tapN=0;stopCycle();clearTimeout(idleTimer);dragging=true;const r=yomi.getBoundingClientRect(),s=stage.getBoundingClientRect();dragO={x:r.left-s.left,y:s.bottom-r.bottom};yomi.classList.add('held')},
  dragMove(dx,dy){if(!dragging)return;const s=stage.getBoundingClientRect(),w=yomi.getBoundingClientRect().width,h=yomi.getBoundingClientRect().height;
   const x=Math.max(-w*.3,Math.min(s.width-w*.7,dragO.x+dx)),y=Math.max(0,Math.min(s.height-h*.6,dragO.y-dy));yomi.style.left=x+'px';yomi.style.bottom=y+'px';
   // 볼 당김: 끄는 방향 쪽 볼이 늘어남(조금 → 많이)
-  dragSide=dx<0?'L':'R';dragFar=Math.abs(dx)>40;if(!dragFar){const n='ck_'+dragSide;if(has(n))show(n)}},
+  const nf=Math.abs(dx)>40;if(nf&&!dragFar)flailN=0;dragSide=dx<0?'L':'R';dragFar=nf;if(!dragFar){const n='ck_'+dragSide;if(has(n))show(n)}},
  dragEnd(){if(!dragging)return;dragging=false;clearInterval(flailT);yomi.classList.remove('held');show('idle_k0');
   // 놓으면 하던 동작으로 돌아감(글자 선택 중이면 달빛 비추기 자세, 꽃밭이 열려 있으면 꽃밭 대기, 아니면 대기)
   setTimeout(()=>{if(dragging)return;if(state==='select'){beamOn=true;loop(seq('moonHold'),620)}else if(open)show('idle_k0');else if(state==='doze')dozeLoop();else{state='idle';show('idle_k0')}},T(120));const s=stage.getBoundingClientRect(),r=yomi.getBoundingClientRect();homeLeft=(r.left-s.left)/s.width;yomi.style.left=homeLeft*100+'%';if(state==='idle')setIdleTimer()},
- remember(text){lastSel=String(text).slice(0,200);appSel={left:innerWidth*.15,top:innerHeight*.3,right:innerWidth*.85,bottom:innerHeight*.3+34,width:innerWidth*.7,height:34};
-  const go=()=>setTimeout(()=>{if(state==='select')save(lastSel)},1300);if(state==='select')go();else startSelect().then(go)}
-};let tapN=0,tapT=null,dragging=false,dragO=null,menuOpen=false,flailT=null,flailN=0,dragSide='L',dragFar=false;
+ // 복사·잘라내기·'기억시키기' 메뉴: 이미 달빛으로 비추던 중이면 그 글자 자리 그대로 바로 저장(잘라내기로 글자가 사라져도 자리는 유지)
+ remember(text){lastSel=String(text).slice(0,200);clearTimeout(endSelTimer);
+  if(state==='select'&&lastRc){remembering=true;save(lastSel).finally(()=>{remembering=false});return}
+  if(busy)return;appSel=appSel||{left:innerWidth*.15,top:innerHeight*.3,right:innerWidth*.85,bottom:innerHeight*.3+34,width:innerWidth*.7,height:34};
+  remembering=true;startSelect().then(()=>setTimeout(()=>{if(state==='select')save(lastSel).finally(()=>{remembering=false});else remembering=false},500))}
+};let remembering=false,tapN=0,tapT=null,dragging=false,dragO=null,menuOpen=false,flailT=null,flailN=0,dragSide='L',dragFar=false;
 // 세 번 터치 메뉴(메이플체): 설정 열기·요미 끄기·닫기
 function openMenu(){if(menuOpen)return;menuOpen=true;AY&&AY.touchAll(true);const m=document.createElement('div');m.id='ymenu';const r=yomi.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-208,r.left+r.width/2-100))+'px';m.style.top=Math.max(8,r.top-150)+'px';
  m.innerHTML='<b>요미</b><button data-a="set">설정</button><button data-a="off">요미 끄기</button><button data-a="close">닫기</button>';document.body.append(m);

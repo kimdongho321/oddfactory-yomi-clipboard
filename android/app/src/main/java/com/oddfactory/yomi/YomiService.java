@@ -231,7 +231,7 @@ public final class YomiService extends AccessibilityService {
             js("Yomi.sel(" + q(text) + "," + r.left / k + "," + r.top / k + "," + r.right / k + "," + r.bottom / k + ")");
         } else if (selecting) {
             selecting = false;
-            js("Yomi.selEnd()");
+            main.postDelayed(() -> { if (!selecting) js("Yomi.selEnd()"); }, 250); // 복사·잘라내기 클릭이 먼저 처리되게 조금 늦춤
         }
     }
 
