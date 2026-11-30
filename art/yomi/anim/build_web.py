@@ -164,7 +164,7 @@ SEQ['saveSwirl'] = [n for n in ['sw0', 'sw_1', 'sw_2', 'sw_3', 'sw_4', 'sw_5', '
 SEQ['saveBloom'] = [n for n in ['sm_m01', 'sv_1', 'sm_m12', 'sv_2', 'sm_m23a', 'sm_m23b', 'sv_3', 'sm_m23b', 'sm_m23a', 'sv_2', 'sm_m24', 'sv_4'] if n in mn] if all(n in mn for n in ('sv_1', 'sv_2', 'sv_3', 'sv_4')) else []
 # 길게 눌러 옮길 때 볼 당김(_cheek_pull.py): 서 있는 그림을 고친 것이라 칸·배율 같음
 CK = os.path.join(D, 'raw_cheek'); ck = []
-for nm in ['ck_mL', 'ck_L', 'ck_mR', 'ck_R']:
+for nm in ['ck_mL', 'ck_L', 'ck_mR', 'ck_R', 'ck_La', 'ck_Lb', 'ck_Ra', 'ck_Rb']:
     p2 = os.path.join(CK, nm + '.png')
     if os.path.exists(p2):
         im = Image.open(p2).convert('RGBA'); bb = im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
