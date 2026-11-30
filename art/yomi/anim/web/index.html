@@ -368,10 +368,10 @@ async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=pasteRect()
  for(let y=0;y<th;y+=step)for(let x=0;x<tw;x+=step)if(px[(y*tw+x)*4+3]>110){pts.push([bx+x*G,by-th*G/2+y*G]);small.push([x0+x,hy-th/2+y])}
  const order=pts.map((_,i)=>i).sort(()=>Math.random()-.5);const glyph={swap:false,fade:0};const use=order.slice(0,Math.min(order.length,APP?500:900)).map(i=>[pts[i][0],pts[i][1],small[i]]);
  use.forEach(([gx,gy,sm],i)=>{const a=Math.random()*6.283,r=30+Math.random()*110;
-  gathers.push({x0:ix+Math.cos(a)*8,y0:iy+Math.sin(a)*8,cx:ix+Math.cos(a)*r,cy:iy+Math.sin(a)*r*.6-50-Math.random()*40,t:-Math.random()*.3,sp:.026+Math.random()*.012,s:1.1+Math.random()*1.2,dest:[gx,gy],small:sm,land:true,g:glyph})});
+  gathers.push({x0:ix+Math.cos(a)*8,y0:iy+Math.sin(a)*8,cx:ix+Math.cos(a)*r,cy:iy+Math.sin(a)*r*.6-50-Math.random()*40,t:-Math.random()*.3*(APP?.5:1),sp:(.026+Math.random()*.012)*(APP?2:1),s:1.1+Math.random()*1.2,dest:[gx,gy],small:sm,land:true,g:glyph})});// 폰: 처음 판(초당 120번 그려 2배 빠르던 속도)과 같게
  // 빛 조각이 거의 다 내려앉으면 바로 진짜 글자로 바꿈(별빛은 그 위에서 서서히 사라짐 → 끊김 없이 이어짐)
- await new Promise(r=>{const L=gathers.filter(q=>q.g===glyph),t0=performance.now();(function c(){if(L.filter(q=>q.t>=1).length>=L.length*.9||performance.now()-t0>T(2500))r();else requestAnimationFrame(c)})()});
- if(APP){await wait(380);glyph.swap=true;AY&&AY.paste(text);await wait(500);return}// 폰: 별빛 글자를 잠깐 보여 준 뒤 진짜 글자로
+ await new Promise(r=>{const L=gathers.filter(q=>q.g===glyph),t0=performance.now();(function c(){if(L.filter(q=>q.t>=1).length>=L.length*(APP?.8:.9)||performance.now()-t0>T(APP?1200:2500))r();else requestAnimationFrame(c)})()});
+ if(APP){glyph.swap=true;AY&&AY.paste(text);await wait(500);return}// 처음 판처럼 다 모이면 바로 진짜 글자// 폰: 별빛 글자를 잠깐 보여 준 뒤 진짜 글자로
  bar.textContent=before+text;const sp2=document.createElement('span');
  bar.innerHTML='';bar.append(document.createTextNode(before));sp2.textContent=text;sp2.style.textShadow='0 0 8px #c9b6ff,0 0 16px #9d86ff';bar.append(sp2);
  glyph.swap=true;sp2.animate([{opacity:.35},{opacity:1}],{duration:T(330),easing:'ease-out'});
