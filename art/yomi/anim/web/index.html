@@ -247,7 +247,7 @@ function beamTick(){const W=beam.width=innerWidth,H=beam.height=innerHeight;bc.c
 beamTick();
 async function moonUp(){beamOn=true;await once(seq('moonUp'),120);if(state!=='select')return;loop(seq('moonHold'),620)}
 // ---------- 글 선택 중: 꽃 쑥쑥 + 지팡이 들어 달빛 비추기 ----------
-async function startSelect(){if(busy||open||state==='select')return;clearTimeout(idleTimer);stopCycle();await wake();state='select';moonArea(true);
+async function startSelect(){if(busy||state==='select')return;// 꽃 목록 창이 열려 있어도 달빛 비추기(창은 X로만 닫힘)clearTimeout(idleTimer);stopCycle();await wake();state='select';moonArea(true);
  if(seq('moonHold').length){await moonUp()}else{await once(seq('twirl'),95);if(state!=='select')return;loop(seq('sprinkle'),140)}
  clearInterval(sproutTimer);sprouts=[]}// 글 고르는 동안 꽃이 피어나던 것은 뺌(사용자 지시 2026-12-01)
 function addSprout(){if(state!=='select')return;const b=yb(),max=9;if(sprouts.length>=max)return;
@@ -255,7 +255,7 @@ function addSprout(){if(state!=='select')return;const b=yb(),max=9;if(sprouts.le
  const i=sprouts.length,lo=b.x+b.w*.02,hi=b.x+b.w*1.0;let x;
  if(i===0)x=b.x+b.w*.22;else{for(let t=0;t<20;t++){x=lo+Math.random()*(hi-lo);if(sprouts.every(s=>Math.abs(s.x-x)>b.w*.09))break}}
  const h=i===0?b.h*.36:b.h*(.2+Math.random()*.1);const d=flower(x,h,{glow:i===0,front:i===0||Math.random()<.5});sprouts.push({x,d,h})}
-function endSelect(){if(state!=='select')return;moonArea(false);beamOn=false;clearInterval(sproutTimer);state='idle';sprouts.forEach(s=>sink(s.d));sprouts=[];cancel();standIdle()}
+function endSelect(){if(state!=='select')return;moonArea(false);beamOn=false;clearInterval(sproutTimer);state='idle';sprouts.forEach(s=>sink(s.d));sprouts=[];cancel();if(open){state='open';show('idle_k0')}else standIdle()}
 // ---------- 한 번 터치(새, 사용자 결정 2026-11-30): 글자를 빛 조각으로 지팡이 끝에 모아 → 지팡이 빙글 → 달바라기 꽃으로 피워 달고리에 저장 ----------
 let gathers=[];// 화면 전체 캔버스(beam)에 그리는 빛 조각
 function stagePt(vx,vy){const s=stage.getBoundingClientRect();return[vx-s.left,vy-s.top]}
@@ -275,7 +275,7 @@ async function saveBloom(text){clearInterval(sproutTimer);busy=true;state='save'
  if(EXTRA.includes('flower_open.png'))d.querySelector('img').src='flower_open.png';
  await d.animate([{transform:'scale(.45)'},{transform:'scale(.7)'}],{duration:T(200),easing:'cubic-bezier(.2,1.8,.4,1)',fill:'forwards'}).finished;
  d.style.transform='scale(.7)';d.getAnimations().forEach(a=>a.cancel());await wait(120);
- flyToRing(d,text,850);await wait(950);busy=false;standIdle()}
+ flyToRing(d,text,850);await wait(950);busy=false;if(open){state='open';show('idle_k0');AY&&AY.panel&&AY.panel(true)}else standIdle()}// 목록 창이 열려 있으면 새 꽃까지 넣어 다시 보여 줌
 function gatherTick(){try{gatherDraw()}catch(e){console.warn(e)}requestAnimationFrame(gatherTick)}
 let gLast=performance.now();
 function gatherDraw(){const gNow=performance.now(),gdt=Math.min(4,(gNow-gLast)/16.7);gLast=gNow;// 화면이 느린 폰에서도 같은 시간에 끝나게 프레임 수가 아니라 시간 기준

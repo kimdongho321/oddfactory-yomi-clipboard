@@ -181,7 +181,7 @@ public final class YomiService extends AccessibilityService {
                 wm.updateViewLayout(web, webLp);
             });
         }
-        @JavascriptInterface public void save(String text) { main.post(() -> Prefs.add(YomiService.this, text)); }
+        @JavascriptInterface public void save(String text) { main.post(() -> { Prefs.add(YomiService.this, text); if (panel != null && panel.shown) panel.show(Prefs.list(YomiService.this), -1); }); }
         /** 지금 글자를 쓰던 입력칸의 화면 위치("l,t,r,b" px). 없으면 빈 문자열. */
         @JavascriptInterface public String inputRect() {
             AccessibilityNodeInfo n = focusedInput();
