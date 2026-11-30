@@ -20,8 +20,8 @@ import java.util.function.Consumer;
 import javax.net.ssl.HttpsURLConnection;
 
 public final class UpdateCheck {
-    private static final String REPOSITORY = "yomi-clipboard";
-    private static final String ASSET = "oddfactory-yomi";   // APK 파일명: oddfactory-yomi-vc<code>-sdk<min>.apk
+    private static final String REPOSITORY = "oddfactory-yomi-clipboard";
+    private static final String ASSET = "oddfactory-yomi-clipboard";   /* APK 파일명: oddfactory-yomi-clipboard-vc<code>-sdk<min>.apk */
     private static final String FEED =
             "https://api.github.com/repos/kimdongho321/" + REPOSITORY + "/releases/latest";
     private static final int MAX_BYTES = 128 * 1024;
@@ -103,7 +103,7 @@ public final class UpdateCheck {
             return;
         }
         if (release == null) {
-            if (requested) toast("최신 버전을 사용 중이에요.");
+            if (requested) toast("최신 버전(" + current() + ")을 사용 중이에요.");
             return;
         }
         if (Build.VERSION.SDK_INT < release.minSdk) {
@@ -116,13 +116,18 @@ public final class UpdateCheck {
         }
         dialog = new AlertDialog.Builder(activity)
                 .setTitle("새 버전이 있어요")
-                .setMessage(release.versionName + " 버전을 내려받아 설치할 수 있어요.")
+                .setMessage("현재 " + current() + " → 새 버전 " + release.versionName + "\n내려받아 설치할 수 있어요.")
                 .setPositiveButton("다운로드", (d, w) -> installer.request(release))
                 .setNegativeButton("나중에", null)
                 .create();
         dialog.setOnDismissListener(d -> dialog = null);
         dialog.show();
         applyFont.accept(dialog.getWindow().getDecorView());
+    }
+
+    private String current() {
+        try { return activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName; }
+        catch (Exception e) { return "?"; }
     }
 
     private void toast(String message) {

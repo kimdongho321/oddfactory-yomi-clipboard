@@ -70,7 +70,7 @@ public final class YomiService extends AccessibilityService {
     @android.annotation.SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility"})
     void show() {
         if (web != null) return;
-        WebView.setWebContentsDebuggingEnabled(true); // 개발 중 폰에서 화면 상태 확인용(배포 전 끔)
+        WebView.setWebContentsDebuggingEnabled(false); /* 공개 배포본: 디버깅 끔 */
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
         WebSettings s = web.getSettings();
