@@ -205,13 +205,13 @@ function beamTick(){const W=beam.width=innerWidth,H=beam.height=innerHeight;bc.c
   const below=(t+b)/2>ty,ey=below?t:b,cx=(l+r)/2,ang=Math.atan2(ey-ty,cx-tx),nx=-Math.sin(ang),ny=Math.cos(ang);
   const cone=(w0,w1)=>{const hw=(r-l)/2*w1;bc.beginPath();bc.moveTo(tx+nx*w0,ty+ny*w0);bc.lineTo(tx-nx*w0,ty-ny*w0);bc.lineTo(cx-hw,ey);bc.lineTo(cx+hw,ey);bc.closePath()};
   bc.save();bc.globalCompositeOperation='lighter';const pulse=.85+.15*Math.sin(now*2.4);
-  let lg=bc.createLinearGradient(tx,ty,cx,ey);lg.addColorStop(0,'rgba(210,190,255,.55)');lg.addColorStop(.5,'rgba(170,140,255,.22)');lg.addColorStop(1,'rgba(200,180,255,.38)');
-  bc.filter='blur(10px)';bc.globalAlpha=beamA*pulse;bc.fillStyle=lg;cone(14,1.15);bc.fill();
-  let cg=bc.createLinearGradient(tx,ty,cx,ey);cg.addColorStop(0,'rgba(255,250,235,.85)');cg.addColorStop(1,'rgba(255,246,225,.35)');
-  bc.filter='blur(3px)';bc.fillStyle=cg;cone(4,.55);bc.fill();bc.filter='none';
+  let lg=bc.createLinearGradient(tx,ty,cx,ey);lg.addColorStop(0,'rgba(215,195,255,.8)');lg.addColorStop(.5,'rgba(175,145,255,.42)');lg.addColorStop(1,'rgba(205,185,255,.6)');
+  bc.filter='blur(7px)';bc.globalAlpha=beamA*pulse;bc.fillStyle=lg;cone(16,1.15);bc.fill();
+  let cg=bc.createLinearGradient(tx,ty,cx,ey);cg.addColorStop(0,'rgba(255,252,240,1)');cg.addColorStop(1,'rgba(255,248,230,.7)');
+  bc.filter='blur(1.5px)';bc.fillStyle=cg;cone(5,.6);bc.fill();bc.filter='none';
   // 글자 위: 부드러운 빛 상자
   bc.shadowColor='rgba(200,180,255,.9)';bc.shadowBlur=18;bc.fillStyle='rgba(235,225,255,.18)';bc.globalAlpha=beamA*pulse;bc.beginPath();bc.roundRect(l,t,r-l,b-t,8);bc.fill();
-  bc.shadowBlur=0;bc.strokeStyle='rgba(255,246,225,.7)';bc.lineWidth=1.5;bc.stroke();
+  bc.shadowBlur=0;bc.strokeStyle='rgba(255,246,225,.95)';bc.lineWidth=2.2;bc.stroke();
   // 지팡이 끝 빛무리
   let tg=bc.createRadialGradient(tx,ty,0,tx,ty,34);tg.addColorStop(0,'rgba(255,250,235,.95)');tg.addColorStop(.35,'rgba(210,190,255,.5)');tg.addColorStop(1,'rgba(160,120,255,0)');
   bc.globalAlpha=beamA*pulse;bc.fillStyle=tg;bc.beginPath();bc.arc(tx,ty,34,0,6.2832);bc.fill();bc.restore();
@@ -364,16 +364,14 @@ async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=pasteRect()
  mc.canvas.width=tw;mc.canvas.height=th;mc.font=font;mc.textBaseline='middle';mc.fillStyle='#000';mc.fillText(text,0,th/2);
  const px=mc.getImageData(0,0,tw,th).data,pts=[],step=Math.max(2,Math.round(fs/7));
  // 폰: 입력칸 글자가 작아 별빛 글자가 성기므로, 입력칸 바로 위에서 크게(G배) 모였다가 커서 자리로 작게 빨려 들어감
- const G=APP?2.4:1,bx=APP?Math.max(8,Math.min(innerWidth-tw*G-8,x0-tw*(G-1)/2)):x0,by=APP?br.top-th*G/2-14:hy;const small=[];
+ const G=1,bx=APP&&false?Math.max(8,Math.min(innerWidth-tw*G-8,x0-tw*(G-1)/2)):x0,by=hy;const small=[];// 사용자 지시로 되돌림: 입력칸 위에 크게 모이는 연출 없이 커서 자리에서 바로
  for(let y=0;y<th;y+=step)for(let x=0;x<tw;x+=step)if(px[(y*tw+x)*4+3]>110){pts.push([bx+x*G,by-th*G/2+y*G]);small.push([x0+x,hy-th/2+y])}
  const order=pts.map((_,i)=>i).sort(()=>Math.random()-.5);const glyph={swap:false,fade:0};const use=order.slice(0,Math.min(order.length,APP?500:900)).map(i=>[pts[i][0],pts[i][1],small[i]]);
  use.forEach(([gx,gy,sm],i)=>{const a=Math.random()*6.283,r=30+Math.random()*110;
   gathers.push({x0:ix+Math.cos(a)*8,y0:iy+Math.sin(a)*8,cx:ix+Math.cos(a)*r,cy:iy+Math.sin(a)*r*.6-50-Math.random()*40,t:-Math.random()*.3,sp:.026+Math.random()*.012,s:1.1+Math.random()*1.2,dest:[gx,gy],small:sm,land:true,g:glyph})});
  // 빛 조각이 거의 다 내려앉으면 바로 진짜 글자로 바꿈(별빛은 그 위에서 서서히 사라짐 → 끊김 없이 이어짐)
  await new Promise(r=>{const L=gathers.filter(q=>q.g===glyph),t0=performance.now();(function c(){if(L.filter(q=>q.t>=1).length>=L.length*.9||performance.now()-t0>T(2500))r();else requestAnimationFrame(c)})()});
- if(APP){await wait(420);// 큰 별빛 글자를 잠깐 보여 준 뒤 → 커서 자리로 작게 빨려 들어감 → 진짜 글자
-  gathers.filter(q=>q.g===glyph).forEach(q=>{const[cx2,cy2]=q.dest;q.x0=cx2;q.y0=cy2;q.cx=(cx2+q.small[0])/2;q.cy=Math.min(cy2,q.small[1])-6;q.dest=q.small;q.t=0;q.sp=.06+Math.random()*.02});
-  await wait(330);glyph.swap=true;AY&&AY.paste(text);await wait(500);return}
+ if(APP){await wait(380);glyph.swap=true;AY&&AY.paste(text);await wait(500);return}// 폰: 별빛 글자를 잠깐 보여 준 뒤 진짜 글자로
  bar.textContent=before+text;const sp2=document.createElement('span');
  bar.innerHTML='';bar.append(document.createTextNode(before));sp2.textContent=text;sp2.style.textShadow='0 0 8px #c9b6ff,0 0 16px #9d86ff';bar.append(sp2);
  glyph.swap=true;sp2.animate([{opacity:.35},{opacity:1}],{duration:T(330),easing:'ease-out'});

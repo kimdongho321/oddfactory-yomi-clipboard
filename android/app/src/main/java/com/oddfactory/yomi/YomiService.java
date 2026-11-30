@@ -243,6 +243,7 @@ public final class YomiService extends AccessibilityService {
         Rect box = new Rect(); node.getBoundsInScreen(box);
         lastDebug = "";
         RectF u = charRects(node, from, Math.min(to - from, 120));
+        if (u == null) { AccessibilityNodeInfo f = focusedInput(); if (f != null) { lastDebug += " |focused:"; u = charRects(f, from, Math.min(to - from, 120)); } }
         if (u != null) { out.set((int) u.left, (int) u.top, (int) u.right, (int) u.bottom); lastDebug = "char"; return out; }
         // 추정: 입력칸 안 글자 기준선(세로 가운데), 가로는 글자 폭으로
         CharSequence all = node.getText();
@@ -259,8 +260,12 @@ public final class YomiService extends AccessibilityService {
             Bundle args = new Bundle();
             args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, from);
             args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, len);
-            if (!node.refreshWithExtraData(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args)) return null;
-            Parcelable[] rects = node.getExtras().getParcelableArray(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
+            boolean ok = node.refreshWithExtraData(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args);
+            Bundle ex = node.getExtras();
+            Parcelable[] rects = ex.getParcelableArray(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
+            if (rects == null) { Object o = ex.get(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY); lastDebug += " keys=" + ex.keySet() + " type=" + (o == null ? "null" : o.getClass().getName()); if (o instanceof Parcelable[]) rects = (Parcelable[]) o; else if (o instanceof java.util.List) rects = ((java.util.List<?>) o).toArray(new Parcelable[0]); }
+            int nul = 0; if (rects != null) for (Parcelable p : rects) if (p == null) nul++;
+            lastDebug += " refresh=" + ok + " rects=" + (rects == null ? -1 : rects.length) + " null=" + nul + " first=" + (rects != null && rects.length > 0 ? rects[0] : null);
             if (rects == null) return null;
             RectF u = null;
             for (Parcelable p : rects) if (p instanceof RectF) { RectF f = (RectF) p; if (f.width() <= 0) continue; if (u == null) u = new RectF(f); else u.union(f); }
@@ -295,7 +300,9 @@ public final class YomiService extends AccessibilityService {
     /** 붙여 넣을 글자가 들어갈 자리(커서)의 가로 위치(px). */
     float caretX(AccessibilityNodeInfo n, Rect box) {
         CharSequence t = n.isShowingHintText() ? null : n.getText();
-        int c = n.getTextSelectionEnd(); if (t == null || t.length() == 0) return box.left + 16 * getResources().getDisplayMetrics().density;
+        // 글자를 선택해 둔 채면 붙여넣기가 선택 부분을 지우고 그 '시작' 자리에 들어가므로 시작 자리 기준
+        int a = n.getTextSelectionStart(), c = n.getTextSelectionEnd(); if (t == null || t.length() == 0) return box.left + 16 * getResources().getDisplayMetrics().density;
+        if (a >= 0 && c > a && a < t.length()) { RectF s0 = charRects(n, a, 1); if (s0 != null) return s0.left; return estimateX(n, box, t, a, a)[0]; }
         if (c < 0 || c > t.length()) c = t.length();
         RectF r = c > 0 ? charRects(n, c - 1, 1) : null;
         if (r != null) return r.right + 2;
