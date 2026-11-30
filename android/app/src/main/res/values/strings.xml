@@ -1,0 +1,5 @@
+<resources>
+ <string name="app_name">요미 클립보드</string>
+ <string name="remember">요미에게 기억시키기</string>
+ <string name="a11y_desc">요미가 홈 화면 위에 나타나고, 글자를 고르면 달빛으로 비춰 줍니다. 요미를 누르면 고른 글자를 달바라기 꽃으로 기억하고, 꽃을 고르면 지금 쓰던 입력칸에 운석으로 글자를 넣어 줍니다. 고른 글자와 입력칸은 이 기능에만 쓰고 밖으로 보내지 않습니다.</string>
+</resources>

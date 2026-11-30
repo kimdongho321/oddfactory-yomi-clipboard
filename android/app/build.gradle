@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+// 화면(모션·효과)은 웹 미리보기(art/yomi/anim/web)를 그대로 assets/web 으로 넣는다. 제미나이 프레임 폴더는 빼고.
+def webAssets=layout.buildDirectory.dir('generated/webAssets')
+def stageWeb=tasks.register('stageWeb',Sync){
+ from(rootProject.file('../art/yomi/anim/web')){ exclude 'frames_gemini/**','index_*.html','*.bak*' }
+ into(webAssets.map{ it.dir('web') })
+}
+android {
+ namespace 'com.oddfactory.yomi'
+ compileSdk 35
+ defaultConfig { applicationId 'com.oddfactory.yomi'; minSdk 26; targetSdk 35; versionCode 1; versionName '0.1.0' }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ sourceSets.main.assets.setSrcDirs([webAssets])
+ lint { checkReleaseBuilds false; abortOnError false }
+ buildTypes { release { signingConfig signingConfigs.debug; debuggable false; minifyEnabled false } }
+}
+tasks.named('preBuild').configure { dependsOn(stageWeb) }
+tasks.register('distApk',Copy){
+ dependsOn 'assembleRelease'
+ from(layout.buildDirectory.dir('outputs/apk/release')){ include 'app-release.apk' }
+ into rootProject.file('dist')
+ rename { 'oddfactory-yomi-vc'+android.defaultConfig.versionCode+'-sdk'+android.defaultConfig.minSdk+'.apk' }
+}

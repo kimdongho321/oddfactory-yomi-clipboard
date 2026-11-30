@@ -20,7 +20,11 @@ main>*{min-width:0}
 .fieldL{position:absolute;left:0;right:0;bottom:0;background-repeat:repeat-x;background-position:center bottom;background-size:auto 100%;image-rendering:pixelated;pointer-events:none;transform:translateY(105%)}
 #fieldB{height:30%;background-image:url(field_back.png);z-index:1}
 #fieldF{height:17%;background-image:url(field_front.png);z-index:4}
-#gfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+html.app,html.app body{background:transparent!important;margin:0;overflow:hidden}
+html.app header,html.app main>div:last-child,html.app #ctl,html.app #strip,html.app #info,html.app #bar{display:none!important}
+html.app main{display:block;padding:0;max-width:none;margin:0}
+html.app #stage{position:fixed;inset:0;width:100vw;height:100vh;aspect-ratio:auto;border:0;border-radius:0;background:transparent}
+html.app #yomi{width:34vw;bottom:6%}html.app #yomi.wide{width:51vw;margin-left:-8.5vw}#gfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #beam{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}/* 달빛 비추기: 화면 전체 위(실제 앱의 오버레이처럼) 지팡이 끝 → 선택한 글자 */
 #flowers{position:absolute;inset:0;pointer-events:none}/* z-index를 주면 그 안에 갇혀 front 꽃도 요미 뒤로 감 → 꽃마다 z-index */
 .fl{position:absolute;z-index:2;transform-origin:50% 100%;image-rendering:pixelated;pointer-events:none;transition:transform .35s cubic-bezier(.2,1.5,.4,1),opacity .35s}
@@ -308,7 +312,7 @@ function meteorTick(){if(meteors.length){meteors=meteors.filter(m=>!m.done);for(
   if(k>=1){m.done=true;m.onHit&&m.onHit(x,y)}}}
  requestAnimationFrame(meteorTick)}
 meteorTick();
-async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=bar.getBoundingClientRect();
+async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=pasteRect();
  const hx=br.left+Math.min(br.width*.5,24+text.length*7),hy=br.top+br.height/2;// 떨어질 곳: 입력칸 글자 시작 근처
  let hit=null;const hitP=new Promise(r=>hit=r);
  // 지팡이 휘두르기(빠르게 한 바퀴) → 마지막에 운석 발사
@@ -319,13 +323,13 @@ async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=bar.getBoun
  const[ix,iy]=await hitP;
  // 부딪힘: 번쩍 + 별빛·달빛 파편이 사방으로 → 입력칸 글자 자리로 내려앉으며 글자 생성
  for(let i=0;i<3;i++)gathers.push({flash:true,x:ix,y:iy,t:0,sp:.03,s:70+i*45});gathers.push({ring:true,x:ix,y:iy+4,t:0,sp:.022});
- bar.animate([{transform:'translateY(0)'},{transform:'translateY(4px)'},{transform:'translateY(-2px)'},{transform:'translateY(0)'}],{duration:260});
- const before=bar.textContent?bar.textContent+' ':'';const s0=stage.getBoundingClientRect();
+ if(!APP)bar.animate([{transform:'translateY(0)'},{transform:'translateY(4px)'},{transform:'translateY(-2px)'},{transform:'translateY(0)'}],{duration:260});
+ const before=APP?'':(bar.textContent?bar.textContent+' ':'');const s0=stage.getBoundingClientRect();
  burst(ix-s0.left,iy-s0.top,30,['#ffffff','#fff4c8','#e9dcff','#b9a0ff'],5,.12);
  // 흩어진 별빛이 그대로 글자 모양으로 모임(사용자 지시 2026-12-01): 입력칸 글꼴로 글자를 그려 점을 뽑고, 빛 조각 하나하나가 그 점으로 날아가 글자를 이룸 → 다 모이면 진짜 글자로 바뀜
- const cs=getComputedStyle(bar),fs=parseFloat(cs.fontSize),font=cs.fontWeight+' '+fs+'px '+cs.fontFamily;
+ const cs=getComputedStyle(bar),fs=APP?Math.max(14,Math.min(22,br.height*.42)):parseFloat(cs.fontSize),font=(APP?'400':cs.fontWeight)+' '+fs+'px '+(APP?'sans-serif':cs.fontFamily);
  const mc=document.createElement('canvas').getContext('2d');mc.font=font;
- const x0=br.left+parseFloat(cs.paddingLeft)+mc.measureText(before).width,tw=Math.ceil(mc.measureText(text).width)+4,th=Math.ceil(fs*1.5);
+ const x0=br.left+(APP?14:parseFloat(cs.paddingLeft))+mc.measureText(before).width,tw=Math.ceil(mc.measureText(text).width)+4,th=Math.ceil(fs*1.5);
  mc.canvas.width=tw;mc.canvas.height=th;mc.font=font;mc.textBaseline='middle';mc.fillStyle='#000';mc.fillText(text,0,th/2);
  const px=mc.getImageData(0,0,tw,th).data,pts=[],step=Math.max(2,Math.round(fs/7));
  for(let y=0;y<th;y+=step)for(let x=0;x<tw;x+=step)if(px[(y*tw+x)*4+3]>110)pts.push([x0+x,hy-th/2+y]);
@@ -334,6 +338,7 @@ async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=bar.getBoun
   gathers.push({x0:ix+Math.cos(a)*8,y0:iy+Math.sin(a)*8,cx:ix+Math.cos(a)*r,cy:iy+Math.sin(a)*r*.6-50-Math.random()*40,t:-Math.random()*.3,sp:.026+Math.random()*.012,s:1.1+Math.random()*1.2,dest:[gx,gy],land:true,g:glyph})});
  // 빛 조각이 거의 다 내려앉으면 바로 진짜 글자로 바꿈(별빛은 그 위에서 서서히 사라짐 → 끊김 없이 이어짐)
  await new Promise(r=>{const L=gathers.filter(q=>q.g===glyph),t0=performance.now();(function c(){if(L.filter(q=>q.t>=1).length>=L.length*.9||performance.now()-t0>T(2500))r();else requestAnimationFrame(c)})()});
+ if(APP){glyph.swap=true;AY&&AY.paste(text);await wait(500);return}
  bar.textContent=before+text;const sp2=document.createElement('span');
  bar.innerHTML='';bar.append(document.createTextNode(before));sp2.textContent=text;sp2.style.textShadow='0 0 8px #c9b6ff,0 0 16px #9d86ff';bar.append(sp2);
  glyph.swap=true;sp2.animate([{opacity:.35},{opacity:1}],{duration:T(330),easing:'ease-out'});
@@ -391,5 +396,29 @@ spd.oninput=()=>$('#spdv').textContent=spd.value+'ms/장';spd.oninput();
 $('#gemOn').checked=useGem;$('#gemOn').onchange=e=>{try{localStorage.setItem('yomiGem',e.target.checked?'1':'0')}catch(_){}location.reload()};
 $('#pp').onclick=togglePause;$('#prev').onclick=()=>stepFrame(-1);$('#next').onclick=()=>stepFrame(1);
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;if(e.code==='Space'){e.preventDefault();togglePause()}else if(e.key==='ArrowLeft'){e.preventDefault();stepFrame(-1)}else if(e.key==='ArrowRight'){e.preventDefault();stepFrame(1)}});
+// ---------- 폰 앱 모드(index.html?app=1): 접근성 서비스가 띄우는 화면 전체 투명 창(터치는 요미 자리만 따로 받음) ----------
+const APP=/[?&]app=1/.test(location.search),AY=window.AndroidYomi||null;let appSel=null;
+if(APP){document.documentElement.classList.add('app');spd.value=110;
+ selRect=()=>appSel;// 선택한 글자 자리 = 안드로이드가 알려 준 화면 좌표
+ const _addClip=addClip;addClip=t=>{_addClip(t);AY&&AY.save(t)};
+ // 요미가 있는 자리를 계속 알려 줌(안드로이드가 그 자리에 터치 창을 놓음)
+ let lastB='';setInterval(()=>{const r=yomi.getBoundingClientRect(),b=[r.left+r.width*.2,r.top+r.height*.15,r.right-r.width*.2,r.bottom].map(v=>Math.round(v)).join(',');if(b!==lastB){lastB=b;AY&&AY.bounds(b,devicePixelRatio)}},150);
+ // 꽃밭(클립보드)을 연 동안만 화면 전체가 터치를 받음
+ const _open=openClip,_close=closeClip;openClip=async()=>{AY&&AY.touchAll(true);return _open()};closeClip=async()=>{const r=await _close();AY&&AY.touchAll(false);return r};
+ const _pick=pickClip;pickClip=async t=>{AY&&AY.touchAll(false);return _pick(t)};
+ stage.addEventListener('click',e=>{if(open&&!busy&&e.target===stage)closeClip()});
+}
+// 안드로이드 → 화면: 글자 선택·해제, 저장 목록, 요미 터치, 글자 선택 메뉴 '기억시키기'
+window.Yomi={
+ sel(text,l,t,r,b){lastSel=String(text).slice(0,200);appSel={left:l,top:t,right:r,bottom:b,width:r-l,height:b-t};clearTimeout(endSelTimer);if(state!=='select')startSelect()},
+ selEnd(){clearTimeout(endSelTimer);endSelTimer=setTimeout(()=>{if(state==='select'&&!busy){appSel=null;endSelect()}},900)},
+ clips(json){try{clips=JSON.parse(json)||[];renderClips()}catch(e){}},
+ tap(){if(busy)return;tapN++;clearTimeout(tapT);tapT=setTimeout(()=>{const n=tapN;tapN=0;if(n>=2){openClip();return}if(state==='select')save(lastSel);else if(state==='doze'){wake().then(standIdle)}},280)},
+ remember(text){lastSel=String(text).slice(0,200);appSel={left:innerWidth*.15,top:innerHeight*.3,right:innerWidth*.85,bottom:innerHeight*.3+34,width:innerWidth*.7,height:34};
+  const go=()=>setTimeout(()=>{if(state==='select')save(lastSel)},1300);if(state==='select')go();else startSelect().then(go)}
+};let tapN=0,tapT=null;
+// 붙여넣기 목표: 폰에선 지금 글자를 쓰던 입력칸(안드로이드가 알려 줌), 없으면 화면 아래쪽
+function pasteRect(){if(!APP)return bar.getBoundingClientRect();const s=AY?AY.inputRect():'';if(s){const[a,b,c,d]=s.split(',').map(Number),k=devicePixelRatio;return{left:a/k,top:b/k,right:c/k,bottom:d/k,width:(c-a)/k,height:(d-b)/k,real:true}}
+ return{left:innerWidth*.08,top:innerHeight*.86,right:innerWidth*.92,bottom:innerHeight*.86+44,width:innerWidth*.84,height:44,real:false}}
 setMode('demo');
 </script></body></html>

@@ -1,0 +1,25 @@
+package com.oddfactory.yomi;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+
+/** 설정·저장한 글(달바라기 꽃) 목록. 폰 안에만 보관한다. */
+final class Prefs {
+    static final int MAX = 30;
+    static SharedPreferences p(Context c) { return c.getSharedPreferences("yomi", Context.MODE_PRIVATE); }
+    static boolean on(Context c) { return p(c).getBoolean("on", true); }
+    static void on(Context c, boolean v) { p(c).edit().putBoolean("on", v).apply(); }
+    static JSONArray list(Context c) {
+        try { return new JSONArray(p(c).getString("clips", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+    static void add(Context c, String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        JSONArray old = list(c), next = new JSONArray();
+        next.put(text);
+        for (int i = 0; i < old.length() && next.length() < MAX; i++) { String s = old.optString(i); if (!s.equals(text)) next.put(s); }
+        p(c).edit().putString("clips", next.toString()).apply();
+    }
+    static void clear(Context c) { p(c).edit().putString("clips", "[]").apply(); }
+}
