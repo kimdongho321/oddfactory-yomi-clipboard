@@ -14,6 +14,9 @@ final class Prefs {
     /** 요미 크기(%) 50~150 */
     static int scale(Context c) { return p(c).getInt("scale", 70); } // 기본값 70%(사용자 지시 2026-12-01), 설정에서 조절 가능
     static void scale(Context c, int v) { p(c).edit().putInt("scale", Math.max(50, Math.min(150, v))).apply(); }
+    /** 목록 창 위치·크기 {x,y,w,h}(없으면 null) */
+    static int[] panel(Context c) { SharedPreferences s = p(c); if (!s.contains("pw")) return null; return new int[]{s.getInt("px", 0), s.getInt("py", 0), s.getInt("pw", 600), s.getInt("ph", 500)}; }
+    static void panel(Context c, int x, int y, int w, int h) { p(c).edit().putInt("px", x).putInt("py", y).putInt("pw", w).putInt("ph", h).apply(); }
     static JSONArray list(Context c) {
         try { return new JSONArray(p(c).getString("clips", "[]")); } catch (Exception e) { return new JSONArray(); }
     }

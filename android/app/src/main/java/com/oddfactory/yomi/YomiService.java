@@ -55,6 +55,7 @@ public final class YomiService extends AccessibilityService {
     boolean ready, selecting;
     AccessibilityNodeInfo lastInput;
     String pendingRemember;
+    ClipPanel panel;
 
     @Override protected void onServiceConnected() {
         current = this;
@@ -132,6 +133,7 @@ public final class YomiService extends AccessibilityService {
     void hide() {
         try { if (web != null) { wm.removeViewImmediate(web); web.destroy(); } } catch (RuntimeException ignored) {}
         try { if (touch != null) wm.removeViewImmediate(touch); } catch (RuntimeException ignored) {}
+        if (panel != null) panel.hide();
         web = null; touch = null; ready = false;
     }
 
@@ -189,6 +191,9 @@ public final class YomiService extends AccessibilityService {
         }
         /** 운석이 부서져 글자가 될 때: 입력칸에 글자를 넣는다(안 되면 클립보드에 복사). */
         @JavascriptInterface public String debug() { return lastDebug; }
+        /** 기억한 꽃 목록 창(안드로이드 창) 열기·닫기·흐리게 */
+        @JavascriptInterface public void panel(boolean on) { main.post(() -> { if (!on) { if (panel != null) panel.hide(); return; } if (panel == null) panel = new ClipPanel(YomiService.this, wm, new ClipPanel.Host() { public void pick(String t) { js("Yomi.pick(" + q(t) + ")"); } public void close() { js("Yomi.closeClip()"); } }); AccessibilityNodeInfo n = focusedInput(); int top = -1; if (n != null) { Rect r = new Rect(); n.getBoundsInScreen(r); top = r.top; } panel.show(Prefs.list(YomiService.this), top); }); }
+        @JavascriptInterface public void panelDim(boolean on) { main.post(() -> { if (panel != null) panel.dim(on); }); }
         @JavascriptInterface public void paste(String text) { main.post(() -> insert(text)); }
         /** 세 번 터치 메뉴: 설정 화면 열기 */
         @JavascriptInterface public void openSettings() { main.post(() -> { android.content.Intent i = new android.content.Intent(YomiService.this, MainActivity.class); i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }); }
@@ -236,6 +241,7 @@ public final class YomiService extends AccessibilityService {
         Rect out = new Rect();
         if (node == null) { out.set(200, 600, 900, 660); return out; }
         Rect box = new Rect(); node.getBoundsInScreen(box);
+        lastDebug = "";
         RectF u = charRects(node, from, Math.min(to - from, 120));
         if (u != null) { out.set((int) u.left, (int) u.top, (int) u.right, (int) u.bottom); lastDebug = "char"; return out; }
         // 추정: 입력칸 안 글자 기준선(세로 가운데), 가로는 글자 폭으로
@@ -243,7 +249,7 @@ public final class YomiService extends AccessibilityService {
         float[] xs = estimateX(node, box, all, from, to);
         int h = Math.round(box.height() * .42f);
         out.set(Math.round(xs[0]), box.centerY() - h / 2, Math.round(xs[1]), box.centerY() + h / 2);
-        lastDebug = "estimate";
+        lastDebug = "estimate" + lastDebug + " box=" + box.toShortString();
         return out;
     }
 
@@ -265,12 +271,25 @@ public final class YomiService extends AccessibilityService {
     /** 입력칸 글자 크기(약 16sp)로 앞부분 글자 폭을 재서 from~to의 가로 위치를 추정. */
     float[] estimateX(AccessibilityNodeInfo node, Rect box, CharSequence all, int from, int to) {
         android.graphics.Paint paint = new android.graphics.Paint();
-        paint.setTextSize(Math.min(box.height() * .42f, 17 * getResources().getDisplayMetrics().scaledDensity));
+        float size = textSizePx(node);
+        paint.setTextSize(size > 0 ? size : Math.min(box.height() * .42f, 17 * getResources().getDisplayMetrics().scaledDensity));
         float pad = 16 * getResources().getDisplayMetrics().density;
         String s = all == null ? "" : all.toString();
         float a = box.left + pad + paint.measureText(s, 0, Math.max(0, Math.min(from, s.length())));
         float b = box.left + pad + paint.measureText(s, 0, Math.max(0, Math.min(to, s.length())));
         return new float[]{Math.min(a, box.right - 10), Math.max(Math.min(b, box.right), Math.min(a, box.right - 10) + 10)};
+    }
+
+    /** 앱이 알려 주는 실제 글자 크기(px). 모르면 0. */
+    float textSizePx(AccessibilityNodeInfo node) {
+        if (Build.VERSION.SDK_INT < 30) return 0;
+        try {
+            node.refreshWithExtraData(AccessibilityNodeInfo.EXTRA_DATA_RENDERING_INFO_KEY, new Bundle());
+            AccessibilityNodeInfo.ExtraRenderingInfo info = node.getExtraRenderingInfo();
+            float sz = info == null ? 0 : info.getTextSizeInPx();
+            lastDebug += " size=" + sz + " extras=" + node.getAvailableExtraData();
+            return sz;
+        } catch (RuntimeException e) { lastDebug += " sizeErr"; return 0; }
     }
 
     /** 붙여 넣을 글자가 들어갈 자리(커서)의 가로 위치(px). */

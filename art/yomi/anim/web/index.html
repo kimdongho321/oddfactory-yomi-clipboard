@@ -27,8 +27,8 @@ main>*{min-width:0}
 @font-face{font-family:Maple;src:url(/fonts/Maplestory-Light.ttf);font-weight:300 400}
 @font-face{font-family:Maple;src:url(/fonts/Maplestory-Bold.ttf);font-weight:700}
 html.app body,html.app #ymenu,html.app .fl span{font-family:Maple,sans-serif}
-#clipPanel{position:fixed;left:5%;right:5%;top:12%;max-height:48vh;overflow-y:auto;z-index:55;background:#2b2748e8;border:3px solid #b8a6ff;border-radius:18px;padding:10px;display:grid;gap:8px;color:#f4f0ff;box-shadow:0 8px 28px #0009;opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s;font-family:Maple,sans-serif}
-#clipPanel.on{opacity:1;transform:none}#clipPanel.moving,#ymenu.moving{outline:3px dashed #fff6d8;transition:none;touch-action:none}#clipPanel{touch-action:pan-y}
+#clipPanel{position:fixed;left:12%;width:64vw;top:10%;max-height:34vh;overflow-y:auto;z-index:55;background:#2b2748e8;border:3px solid #b8a6ff;border-radius:18px;padding:10px;display:grid;gap:8px;color:#f4f0ff;box-shadow:0 8px 28px #0009;opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s;font-family:Maple,sans-serif}
+#clipPanel.on{opacity:1;transform:none}#clipPanel .cpT{cursor:grab;user-select:none}#clipPanel .cpG{position:sticky;bottom:-10px;margin:-6px -6px -10px auto;width:28px;height:28px;border-radius:6px 0 14px 0;background:linear-gradient(135deg,transparent 45%,#b8a6ff 45% 55%,transparent 55% 65%,#b8a6ff 65% 75%,transparent 75%)}#clipPanel.moving,#ymenu.moving{outline:3px dashed #fff6d8;transition:none;touch-action:none}#clipPanel{touch-action:pan-y}
 #clipPanel .cpT{font-weight:700;font-size:15px;text-align:center;position:relative;padding:4px 36px}#clipPanel .cpX{position:absolute;right:0;top:50%;transform:translateY(-50%);width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #b8a6ff;background:#3a3466;color:#f4f0ff;font-family:sans-serif;font-size:16px;line-height:1}#clipPanel.dim{opacity:.18!important;pointer-events:none}#clipPanel .cpE{font-size:14px;opacity:.85;text-align:center;padding:8px}
 #clipPanel .cpC{display:flex;gap:10px;align-items:center;text-align:left;font:inherit;font-size:14px;background:#3a3466;color:#f4f0ff;border:2px solid #6e5fc0;border-radius:14px;padding:8px 10px}
 #clipPanel .cpC img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated;flex:none;filter:drop-shadow(0 0 6px #bfe0ff)}
@@ -301,23 +301,25 @@ function flyToRing(el,text,dur=1500){const r=el.getBoundingClientRect(),s=stage.
   if(k<1)requestAnimationFrame(f);else{el.remove();burst(tx,ty,30,MOON,3,.02);addClip(text)}})(t0)}
 function addClip(text){clips.unshift(text);clips=clips.slice(0,8);renderClips()}
 function renderClips(){const c=$('#clips');c.innerHTML='';if(!clips.length){c.innerHTML='<span style="font-size:13px;opacity:.7">아직 없어요</span>';return}clips.forEach(t=>{const b=document.createElement('button');b.textContent='🌼 '+t;b.onclick=()=>{if(!open)openClip().then(()=>pickClip(t));else pickClip(t)};c.append(b)})}
-// 창 옮기기: 창(제목 줄 포함 아무 곳)을 길게 누른 채 끌면 위치 이동, 놓은 자리 기억
+// 창 옮기기·크기 조절(사용자 지시 2026-12-01): 제목 줄을 잡고 끌면 바로 이동(목록 넘기기와 안 섞이게), 오른쪽 아래 손잡이로 가로·세로 크기 조절. 위치·크기 기억
 let panelPos=null;try{panelPos=JSON.parse(localStorage.getItem('yomiPanel')||'null')}catch(e){}
-function makeDraggable(el,key){let t=null,on=false,sx=0,sy=0,ox=0,oy=0;
- el.addEventListener('pointerdown',e=>{if(e.target.closest('.cpX'))return;sx=e.clientX;sy=e.clientY;const r=el.getBoundingClientRect();ox=r.left;oy=r.top;clearTimeout(t);t=setTimeout(()=>{on=true;el.classList.add('moving');try{el.setPointerCapture(e.pointerId)}catch(_){}},380)});
- el.addEventListener('pointermove',e=>{if(!on){if(Math.hypot(e.clientX-sx,e.clientY-sy)>10)clearTimeout(t);return}e.preventDefault();const r=el.getBoundingClientRect();const x=Math.max(0,Math.min(innerWidth-r.width,ox+e.clientX-sx)),y=Math.max(0,Math.min(innerHeight-60,oy+e.clientY-sy));el.style.left=x+'px';el.style.top=y+'px';el.style.right='auto'});
- const end=()=>{clearTimeout(t);if(on){on=false;el.classList.remove('moving');if(key){const r=el.getBoundingClientRect();panelPos={x:r.left,y:r.top};try{localStorage.setItem(key,JSON.stringify(panelPos))}catch(_){}}}};
- el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
- el.addEventListener('click',e=>{if(el.dataset.justMoved){e.stopPropagation()}},true)}// 기억한 글 목록 카드(메이플체): 달바라기 아이콘 + 글 앞부분 두 줄, 누르면 운석 붙여넣기
+function savePanel(el){const r=el.getBoundingClientRect();panelPos={x:r.left,y:r.top,w:r.width,h:r.height};try{localStorage.setItem('yomiPanel',JSON.stringify(panelPos))}catch(_){}}
+function grab(handle,onMove,onEnd){handle.style.touchAction='none';handle.addEventListener('pointerdown',e=>{if(e.target.closest('.cpX,[data-a]'))return;e.preventDefault();e.stopPropagation();const sx=e.clientX,sy=e.clientY;try{handle.setPointerCapture(e.pointerId)}catch(_){}
+ const mv=ev=>{ev.preventDefault();onMove(ev.clientX-sx,ev.clientY-sy,true)},up=()=>{handle.removeEventListener('pointermove',mv);handle.removeEventListener('pointerup',up);handle.removeEventListener('pointercancel',up);onEnd&&onEnd()};
+ onMove(0,0,false);handle.addEventListener('pointermove',mv);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up)})}
+function makeDraggable(el,key,handle){let ox=0,oy=0;grab(handle||el,(dx,dy,moving)=>{const r=el.getBoundingClientRect();if(!moving){ox=r.left;oy=r.top;el.classList.add('moving');return}
+  el.style.left=Math.max(0,Math.min(innerWidth-r.width,ox+dx))+'px';el.style.top=Math.max(0,Math.min(innerHeight-50,oy+dy))+'px';el.style.right='auto'},()=>{el.classList.remove('moving');if(key)savePanel(el)})}
+function makeResizable(el,grip){let ow=0,oh=0;grab(grip,(dx,dy,moving)=>{const r=el.getBoundingClientRect();if(!moving){ow=r.width;oh=r.height;el.classList.add('moving');return}
+  el.style.width=Math.max(170,Math.min(innerWidth-r.left,ow+dx))+'px';el.style.height=Math.max(120,Math.min(innerHeight-r.top,oh+dy))+'px';el.style.maxHeight='none';el.style.right='auto'},()=>{el.classList.remove('moving');savePanel(el)})}// 기억한 글 목록 카드(메이플체): 달바라기 아이콘 + 글 앞부분 두 줄, 누르면 운석 붙여넣기
 function clipPanel(on){let el=document.getElementById('clipPanel');if(!on){if(el){el.classList.remove('on');setTimeout(()=>el.remove(),250)}return}
  if(el)el.remove();el=document.createElement('div');el.id='clipPanel';
  el.innerHTML='<div class="cpT">기억한 꽃 '+clips.length+'송이<button class="cpX" aria-label="닫기">✕</button></div>'+(clips.length?'':'<div class="cpE">아직 기억한 글이 없어요. 글을 고르고 요미를 눌러 보세요.</div>');
  clips.forEach(t=>{const c=document.createElement('button');c.className='cpC';c.innerHTML='<img src="flower.png" alt=""><span></span>';c.querySelector('span').textContent=t;c.onclick=e=>{e.stopPropagation();pickClip(t)};el.append(c)});
  el.querySelector('.cpX').onclick=e=>{e.stopPropagation();if(open)closeClip();else clipPanel(false)};
  el.addEventListener('click',e=>e.stopPropagation());document.body.append(el);
- if(panelPos){el.style.left=Math.min(panelPos.x,innerWidth-el.offsetWidth)+'px';el.style.top=Math.min(panelPos.y,innerHeight-80)+'px';el.style.right='auto'}
+ if(panelPos){if(panelPos.w){el.style.width=Math.min(panelPos.w,innerWidth)+'px';el.style.height=Math.min(panelPos.h,innerHeight*.9)+'px';el.style.maxHeight='none'}el.style.left=Math.max(0,Math.min(panelPos.x,innerWidth-el.offsetWidth))+'px';el.style.top=Math.max(0,Math.min(panelPos.y,innerHeight-80))+'px';el.style.right='auto'}
  else{const ir=pasteRect();if(ir.real){const room=ir.top-12;el.style.top=Math.max(8,Math.min(innerHeight*.12,room-Math.min(el.offsetHeight,innerHeight*.48)))+'px';el.style.maxHeight=Math.max(120,room-20)+'px'}}// 입력칸 위쪽에만
- makeDraggable(el,'yomiPanel');requestAnimationFrame(()=>el.classList.add('on'))}// ---------- 두 번 터치: 클립보드(꽃밭) ----------
+ const grip=document.createElement('div');grip.className='cpG';el.append(grip);makeDraggable(el,'yomiPanel',el.querySelector('.cpT'));makeResizable(el,grip);requestAnimationFrame(()=>el.classList.add('on'))}// ---------- 두 번 터치: 클립보드(꽃밭) ----------
 let swayTimer=null;
 async function openClip(){if(busy)return;if(open){return closeClip()}busy=true;clearTimeout(idleTimer);stopCycle();await wake();if(state==='select')endSelect();open=true;state='open';
  // 클립보드가 열린 동안은 대기 동작(꽃밭·꽃밭 대기·달리기·졸기) 없이 서 있기만(사용자 지시 2026-12-01). 목록 카드만 띄움
@@ -361,20 +363,24 @@ async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=pasteRect()
  const x0=(APP&&br.cx!=null?br.cx:br.left+(APP?14:parseFloat(cs.paddingLeft)))+mc.measureText(before).width,tw=Math.ceil(mc.measureText(text).width)+4,th=Math.ceil(fs*1.5);
  mc.canvas.width=tw;mc.canvas.height=th;mc.font=font;mc.textBaseline='middle';mc.fillStyle='#000';mc.fillText(text,0,th/2);
  const px=mc.getImageData(0,0,tw,th).data,pts=[],step=Math.max(2,Math.round(fs/7));
- for(let y=0;y<th;y+=step)for(let x=0;x<tw;x+=step)if(px[(y*tw+x)*4+3]>110)pts.push([x0+x,hy-th/2+y]);
- pts.sort(()=>Math.random()-.5);const glyph={swap:false,fade:0};const use=pts.slice(0,Math.min(pts.length,APP?420:900));
- use.forEach(([gx,gy],i)=>{const a=Math.random()*6.283,r=30+Math.random()*110;
-  gathers.push({x0:ix+Math.cos(a)*8,y0:iy+Math.sin(a)*8,cx:ix+Math.cos(a)*r,cy:iy+Math.sin(a)*r*.6-50-Math.random()*40,t:-Math.random()*.3,sp:.026+Math.random()*.012,s:1.1+Math.random()*1.2,dest:[gx,gy],land:true,g:glyph})});
+ // 폰: 입력칸 글자가 작아 별빛 글자가 성기므로, 입력칸 바로 위에서 크게(G배) 모였다가 커서 자리로 작게 빨려 들어감
+ const G=APP?2.4:1,bx=APP?Math.max(8,Math.min(innerWidth-tw*G-8,x0-tw*(G-1)/2)):x0,by=APP?br.top-th*G/2-14:hy;const small=[];
+ for(let y=0;y<th;y+=step)for(let x=0;x<tw;x+=step)if(px[(y*tw+x)*4+3]>110){pts.push([bx+x*G,by-th*G/2+y*G]);small.push([x0+x,hy-th/2+y])}
+ const order=pts.map((_,i)=>i).sort(()=>Math.random()-.5);const glyph={swap:false,fade:0};const use=order.slice(0,Math.min(order.length,APP?500:900)).map(i=>[pts[i][0],pts[i][1],small[i]]);
+ use.forEach(([gx,gy,sm],i)=>{const a=Math.random()*6.283,r=30+Math.random()*110;
+  gathers.push({x0:ix+Math.cos(a)*8,y0:iy+Math.sin(a)*8,cx:ix+Math.cos(a)*r,cy:iy+Math.sin(a)*r*.6-50-Math.random()*40,t:-Math.random()*.3,sp:.026+Math.random()*.012,s:1.1+Math.random()*1.2,dest:[gx,gy],small:sm,land:true,g:glyph})});
  // 빛 조각이 거의 다 내려앉으면 바로 진짜 글자로 바꿈(별빛은 그 위에서 서서히 사라짐 → 끊김 없이 이어짐)
  await new Promise(r=>{const L=gathers.filter(q=>q.g===glyph),t0=performance.now();(function c(){if(L.filter(q=>q.t>=1).length>=L.length*.9||performance.now()-t0>T(2500))r();else requestAnimationFrame(c)})()});
- if(APP){await wait(380);glyph.swap=true;AY&&AY.paste(text);await wait(500);return}// 폰: 별빛 글자를 잠깐 보여 준 뒤 진짜 글자로
+ if(APP){await wait(420);// 큰 별빛 글자를 잠깐 보여 준 뒤 → 커서 자리로 작게 빨려 들어감 → 진짜 글자
+  gathers.filter(q=>q.g===glyph).forEach(q=>{const[cx2,cy2]=q.dest;q.x0=cx2;q.y0=cy2;q.cx=(cx2+q.small[0])/2;q.cy=Math.min(cy2,q.small[1])-6;q.dest=q.small;q.t=0;q.sp=.06+Math.random()*.02});
+  await wait(330);glyph.swap=true;AY&&AY.paste(text);await wait(500);return}
  bar.textContent=before+text;const sp2=document.createElement('span');
  bar.innerHTML='';bar.append(document.createTextNode(before));sp2.textContent=text;sp2.style.textShadow='0 0 8px #c9b6ff,0 0 16px #9d86ff';bar.append(sp2);
  glyph.swap=true;sp2.animate([{opacity:.35},{opacity:1}],{duration:T(330),easing:'ease-out'});
  bar.animate([{boxShadow:'0 0 0 0 #c9b6ff'},{boxShadow:'0 0 0 14px #c9b6ff00'}],{duration:700});
  await wait(500);sp2.style.transition='text-shadow .6s';sp2.style.textShadow='none';await wait(300)}
 // ---------- (이전) 꽃 따서 걸어가 심기 ----------
-async function pickClip(text){if(!open)return;if(seq('saveSwirl').length){if(state==='pick')return;busy=true;state='pick';cancel();const cp=document.getElementById('clipPanel');if(cp)cp.classList.add('dim');await meteorPaste(text);if(cp)cp.classList.remove('dim');busy=false;if(open){state='open';cancel();show('idle_k0')}return}// 목록 창은 그대로 두고(X로 닫음) 운석만 떨굼
+async function pickClip(text){if(!open)return;if(seq('saveSwirl').length){if(state==='pick')return;busy=true;state='pick';cancel();const cp=document.getElementById('clipPanel');if(cp)cp.classList.add('dim');if(APP&&AY)AY.panelDim(true);await meteorPaste(text);if(cp)cp.classList.remove('dim');if(APP&&AY)AY.panelDim(false);busy=false;if(open){state='open';cancel();show('idle_k0')}return}// 목록 창은 그대로 두고(X로 닫음) 운석만 떨굼
  busy=true;state='pick';cancel();
  [...FL.children].forEach(sink);open=false;
  await once(seq('pick'),n=>n==='pick_k1'?380:120);
@@ -434,7 +440,8 @@ if(APP){document.documentElement.classList.add('app');spd.value=110;
  // 요미가 있는 자리를 계속 알려 줌(안드로이드가 그 자리에 터치 창을 놓음)
  let lastB='';setInterval(()=>{const r=yomi.getBoundingClientRect(),b=[r.left+r.width*.2,r.top+r.height*.15,r.right-r.width*.2,r.bottom].map(v=>Math.round(v)).join(',');if(b!==lastB){lastB=b;AY&&AY.bounds(b,devicePixelRatio)}},150);
  // 꽃밭(클립보드)을 연 동안만 화면 전체가 터치를 받음
- const _open=openClip,_close=closeClip;openClip=async()=>{AY&&AY.touchAll(true);return _open()};closeClip=async()=>{const r=await _close();AY&&AY.touchAll(false);return r};
+ // 목록 창은 안드로이드 기본 창(창 밖 터치는 아래 앱으로, X로만 닫힘)
+ const _cp=clipPanel;clipPanel=on=>{AY?AY.panel(!!on):_cp(on)};
  stage.addEventListener('click',e=>{if(open&&!busy&&e.target===stage)closeClip()});
 }
 // 안드로이드 → 화면: 글자 선택·해제, 저장 목록, 요미 터치, 글자 선택 메뉴 '기억시키기'
@@ -442,18 +449,19 @@ window.Yomi={
  sel(text,l,t,r,b){lastSel=String(text).slice(0,200);appSel={left:l,top:t,right:r,bottom:b,width:r-l,height:b-t};clearTimeout(endSelTimer);if(state!=='select')startSelect()},
  selEnd(){clearTimeout(endSelTimer);endSelTimer=setTimeout(()=>{if(state==='select'&&!busy){appSel=null;endSelect()}},900)},
  clips(json){try{clips=JSON.parse(json)||[];renderClips()}catch(e){}},
+ pick(t){pickClip(String(t))},closeClip(){if(open)closeClip()},
  scale(pct){document.documentElement.style.setProperty('--ys',(Math.max(50,Math.min(150,+pct||100))/100).toString())},
  // 터치 횟수: 1번=저장(글자 선택 중)·깨우기, 2번=꽃밭(클립보드) 열기(요미 고유 동작), 3번=종료·설정 메뉴(전역 규칙: 고유 더블터치가 있으면 세 번 터치로 메뉴)
  tap(){if(menuOpen){return}tapN++;clearTimeout(tapT);if(tapN>=3){tapN=0;openMenu();return}
   tapT=setTimeout(()=>{const n=tapN;tapN=0;if(busy)return;if(n===2){openClip();return}if(state==='select')save(lastSel);else if(state==='doze'){wake().then(standIdle)}},300)},
  // 길게 눌러 끌어 옮기기(놓은 자리 유지)
- dragStart(){cancel();clearInterval(flailT);flailN=0;// 많이 당기면 당겨지는 쪽으로 팔을 번갈아 위아래로 휘적임
+ dragStart(){cancel();clearInterval(flailT);if(has('ck_L'))show('ck_L');flailN=0;// 많이 당기면 당겨지는 쪽으로 팔을 번갈아 위아래로 휘적임
   flailT=setInterval(()=>{if(!dragging||!dragFar)return;const a='ck_'+dragSide+'a',b='ck_'+dragSide+'b';if(has(a)&&has(b))show(flailN++%2?b:a);else if(has('ck_'+dragSide))show('ck_'+dragSide)},T(130));if(state==='select')beamOn=false;if(has('ck_mL'))show('ck_mL');clearTimeout(tapT);tapN=0;stopCycle();clearTimeout(idleTimer);dragging=true;const r=yomi.getBoundingClientRect(),s=stage.getBoundingClientRect();dragO={x:r.left-s.left,y:s.bottom-r.bottom};yomi.classList.add('held')},
  dragMove(dx,dy){if(!dragging)return;const s=stage.getBoundingClientRect(),w=yomi.getBoundingClientRect().width,h=yomi.getBoundingClientRect().height;
   const x=Math.max(-w*.3,Math.min(s.width-w*.7,dragO.x+dx)),y=Math.max(0,Math.min(s.height-h*.6,dragO.y-dy));yomi.style.left=x+'px';yomi.style.bottom=y+'px';
   // 볼 당김: 끄는 방향 쪽 볼이 늘어남(조금 → 많이)
-  dragSide=dx<0?'L':'R';dragFar=Math.abs(dx)>40;if(!dragFar){const n='ck_m'+dragSide;if(has(n))show(n)}},
- dragEnd(){if(!dragging)return;dragging=false;clearInterval(flailT);yomi.classList.remove('held');show(has('ck_mL')?'ck_mL':'idle_k0');
+  dragSide=dx<0?'L':'R';dragFar=Math.abs(dx)>40;if(!dragFar){const n='ck_'+dragSide;if(has(n))show(n)}},
+ dragEnd(){if(!dragging)return;dragging=false;clearInterval(flailT);yomi.classList.remove('held');show('idle_k0');
   // 놓으면 하던 동작으로 돌아감(글자 선택 중이면 달빛 비추기 자세, 꽃밭이 열려 있으면 꽃밭 대기, 아니면 대기)
   setTimeout(()=>{if(dragging)return;if(state==='select'){beamOn=true;loop(seq('moonHold'),620)}else if(open)show('idle_k0');else if(state==='doze')dozeLoop();else{state='idle';show('idle_k0')}},T(120));const s=stage.getBoundingClientRect(),r=yomi.getBoundingClientRect();homeLeft=(r.left-s.left)/s.width;yomi.style.left=homeLeft*100+'%';if(state==='idle')setIdleTimer()},
  remember(text){lastSel=String(text).slice(0,200);appSel={left:innerWidth*.15,top:innerHeight*.3,right:innerWidth*.85,bottom:innerHeight*.3+34,width:innerWidth*.7,height:34};
