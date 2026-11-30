@@ -162,6 +162,15 @@ SEQ['moonUp'] = ['idle_k0'] + [n for n in mn if n == 'lm_1'] + [n for n in mn if
 SEQ['moonHold'] = [n for n in mn if n in ('lm_2', 'lm_3')] if 'lm_2' in mn else []
 SEQ['saveSwirl'] = [n for n in ['sw0', 'sw_1', 'sw_2', 'sw_3', 'sw_4', 'sw_5', 'sw_6', 'sw_1', 'sw_2', 'sw_3', 'sw_4', 'sw_5', 'sw_6'] if n in mn] if 'sw0' in mn else []
 SEQ['saveBloom'] = [n for n in ['sm_m01', 'sv_1', 'sm_m12', 'sv_2', 'sm_m23a', 'sm_m23b', 'sv_3', 'sm_m23b', 'sm_m23a', 'sv_2', 'sm_m24', 'sv_4'] if n in mn] if all(n in mn for n in ('sv_1', 'sv_2', 'sv_3', 'sv_4')) else []
+# 길게 눌러 옮길 때 볼 당김(_cheek_pull.py): 서 있는 그림을 고친 것이라 칸·배율 같음
+CK = os.path.join(D, 'raw_cheek'); ck = []
+for nm in ['ck_mL', 'ck_L', 'ck_mR', 'ck_R']:
+    p2 = os.path.join(CK, nm + '.png')
+    if os.path.exists(p2):
+        im = Image.open(p2).convert('RGBA'); bb = im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
+        o = Image.new('RGBA', im.size); o.alpha_composite(im, (0, 1196 - bb[3]))
+        unify(o, REF).resize((512, 512), Image.LANCZOS).save(os.path.join(WEB, 'frames', nm + '.png')); have.append(nm); ck.append(nm)
+SEQ['cheek'] = ck
 BG = os.path.join(D, 'bg')
 for src, dst, crop in (('flower_moon.png' if os.path.exists(os.path.join(D, 'bg', 'flower_moon.png')) else 'flower_bud.png', 'flower.png', True),):
     p = os.path.join(BG, src)

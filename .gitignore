@@ -23,3 +23,6 @@ android/**/*.jks
 android/**/*.keystore
 *.bak*
 *.log
+
+!android/app/src/main/assets_extra/
+!android/app/src/main/assets_extra/**

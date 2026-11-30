@@ -15,16 +15,26 @@ main>*{min-width:0}
 #yomi{position:absolute;bottom:10%;width:46%;image-rendering:pixelated;-webkit-user-drag:none;cursor:pointer;z-index:3}
 #yomi.wide{width:69%;margin-left:-11.5%}/* 넘어지기(pf_) 장면은 1.5배 넓은 칸: 같은 배율·같은 가운데로 표시 */
 #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
-#moon{position:absolute;right:5%;top:7%;width:24%;aspect-ratio:1;background:url(moon.png) center/contain no-repeat;image-rendering:pixelated;pointer-events:none;z-index:0;opacity:0;transform:translateY(30%) scale(.85);transition:opacity .8s,transform .9s cubic-bezier(.2,1.3,.4,1);filter:drop-shadow(0 0 18px #e9dcffcc) drop-shadow(0 0 40px #b9a0ff88)}
+#moon{position:absolute;right:5%;top:7%;width:24%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 38% 36%,#fffdf6 0 30%,#f7efe0 55%,#e9dcff 80%,#d6c6ff 100%);pointer-events:none;z-index:0;opacity:0;transform:translateY(30%) scale(.85);transition:opacity .8s,transform .9s cubic-bezier(.2,1.3,.4,1);filter:drop-shadow(0 0 18px #e9dcffcc) drop-shadow(0 0 40px #b9a0ff88)}
 #moon.on{opacity:1;transform:none}
-.fieldL{position:absolute;left:0;right:0;bottom:0;background-repeat:repeat-x;background-position:center bottom;background-size:auto 100%;image-rendering:pixelated;pointer-events:none;transform:translateY(105%)}
-#fieldB{height:30%;background-image:url(field_back.png);z-index:1}
-#fieldF{height:17%;background-image:url(field_front.png);z-index:4}
-html.app,html.app body{background:transparent!important;margin:0;overflow:hidden}
+.fieldL{position:absolute;left:0;right:0;bottom:0;pointer-events:none;transform:translateY(105%)}
+/* 흔들흔들: 바탕 그림은 안쪽 층에 두고 바람에 기울듯 좌우로 살랑(솟아오르는 움직임과 따로) */
+.fieldL::before{content:'';position:absolute;inset:0 -6%;background-image:var(--fimg);background-repeat:repeat-x;background-position:center bottom;background-size:auto 100%;image-rendering:pixelated;transform-origin:50% 100%;animation:fsway 3.2s ease-in-out infinite alternate}
+#fieldB::before{animation-duration:4.6s;animation-delay:-1.3s}
+@keyframes fsway{0%{transform:skewX(-2.2deg) translateX(-1%)}100%{transform:skewX(2.2deg) translateX(1%)}}
+#fieldB{height:24%;--fimg:url(field_back.png);z-index:1}
+#fieldF{height:16%;--fimg:url(field_front.png);z-index:4}
+@font-face{font-family:Maple;src:url(/fonts/Maplestory-Light.ttf);font-weight:300 400}
+@font-face{font-family:Maple;src:url(/fonts/Maplestory-Bold.ttf);font-weight:700}
+html.app body,html.app #ymenu,html.app .fl span{font-family:Maple,sans-serif}
+#ymenu{position:fixed;z-index:60;width:200px;background:#2b2748f2;border:3px solid #b8a6ff;border-radius:18px;padding:10px;display:grid;gap:8px;color:#f4f0ff;box-shadow:0 6px 24px #0008}
+#ymenu b{font-weight:700;text-align:center;font-size:17px}
+#ymenu button{font:inherit;font-size:16px;font-weight:700;background:#b8a6ff;color:#1d1838;border:0;border-radius:12px;padding:10px}
+#yomi.held{filter:drop-shadow(0 6px 6px #0006)}html.app,html.app body{background:transparent!important;margin:0;overflow:hidden}
 html.app header,html.app main>div:last-child,html.app #ctl,html.app #strip,html.app #info,html.app #bar{display:none!important}
 html.app main{display:block;padding:0;max-width:none;margin:0}
 html.app #stage{position:fixed;inset:0;width:100vw;height:100vh;aspect-ratio:auto;border:0;border-radius:0;background:transparent}
-html.app #yomi{width:34vw;bottom:6%}html.app #yomi.wide{width:51vw;margin-left:-8.5vw}#gfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+html.app #yomi{width:calc(34vw * var(--ys,1));bottom:6%}html.app #yomi.wide{width:calc(51vw * var(--ys,1));margin-left:calc(-8.5vw * var(--ys,1))}#gfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #beam{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}/* 달빛 비추기: 화면 전체 위(실제 앱의 오버레이처럼) 지팡이 끝 → 선택한 글자 */
 #flowers{position:absolute;inset:0;pointer-events:none}/* z-index를 주면 그 안에 갇혀 front 꽃도 요미 뒤로 감 → 꽃마다 z-index */
 .fl{position:absolute;z-index:2;transform-origin:50% 100%;image-rendering:pixelated;pointer-events:none;transition:transform .35s cubic-bezier(.2,1.5,.4,1),opacity .35s}
@@ -413,10 +423,26 @@ window.Yomi={
  sel(text,l,t,r,b){lastSel=String(text).slice(0,200);appSel={left:l,top:t,right:r,bottom:b,width:r-l,height:b-t};clearTimeout(endSelTimer);if(state!=='select')startSelect()},
  selEnd(){clearTimeout(endSelTimer);endSelTimer=setTimeout(()=>{if(state==='select'&&!busy){appSel=null;endSelect()}},900)},
  clips(json){try{clips=JSON.parse(json)||[];renderClips()}catch(e){}},
- tap(){if(busy)return;tapN++;clearTimeout(tapT);tapT=setTimeout(()=>{const n=tapN;tapN=0;if(n>=2){openClip();return}if(state==='select')save(lastSel);else if(state==='doze'){wake().then(standIdle)}},280)},
+ scale(pct){document.documentElement.style.setProperty('--ys',(Math.max(50,Math.min(150,+pct||100))/100).toString())},
+ // 터치 횟수: 1번=저장(글자 선택 중)·깨우기, 2번=꽃밭(클립보드) 열기(요미 고유 동작), 3번=종료·설정 메뉴(전역 규칙: 고유 더블터치가 있으면 세 번 터치로 메뉴)
+ tap(){if(menuOpen){return}tapN++;clearTimeout(tapT);if(tapN>=3){tapN=0;openMenu();return}
+  tapT=setTimeout(()=>{const n=tapN;tapN=0;if(busy)return;if(n===2){openClip();return}if(state==='select')save(lastSel);else if(state==='doze'){wake().then(standIdle)}},300)},
+ // 길게 눌러 끌어 옮기기(놓은 자리 유지)
+ dragStart(){cancel();if(has('ck_mL'))show('ck_mL');clearTimeout(tapT);tapN=0;stopCycle();clearTimeout(idleTimer);dragging=true;const r=yomi.getBoundingClientRect(),s=stage.getBoundingClientRect();dragO={x:r.left-s.left,y:s.bottom-r.bottom};yomi.classList.add('held')},
+ dragMove(dx,dy){if(!dragging)return;const s=stage.getBoundingClientRect(),w=yomi.getBoundingClientRect().width,h=yomi.getBoundingClientRect().height;
+  const x=Math.max(-w*.3,Math.min(s.width-w*.7,dragO.x+dx)),y=Math.max(0,Math.min(s.height-h*.6,dragO.y-dy));yomi.style.left=x+'px';yomi.style.bottom=y+'px';
+  // 볼 당김: 끄는 방향 쪽 볼이 늘어남(조금 → 많이)
+  const ad=Math.abs(dx),side=dx<0?'L':'R',n=ad>40?'ck_'+side:'ck_m'+side;if(has(n))show(n)},
+ dragEnd(){if(!dragging)return;dragging=false;yomi.classList.remove('held');show(has('ck_mL')?'ck_mL':'idle_k0');setTimeout(()=>{if(!dragging&&state==='idle')show('idle_k0')},T(120));const s=stage.getBoundingClientRect(),r=yomi.getBoundingClientRect();homeLeft=(r.left-s.left)/s.width;yomi.style.left=homeLeft*100+'%';if(state==='idle')setIdleTimer()},
  remember(text){lastSel=String(text).slice(0,200);appSel={left:innerWidth*.15,top:innerHeight*.3,right:innerWidth*.85,bottom:innerHeight*.3+34,width:innerWidth*.7,height:34};
   const go=()=>setTimeout(()=>{if(state==='select')save(lastSel)},1300);if(state==='select')go();else startSelect().then(go)}
-};let tapN=0,tapT=null;
+};let tapN=0,tapT=null,dragging=false,dragO=null,menuOpen=false;
+// 세 번 터치 메뉴(메이플체): 설정 열기·요미 끄기·닫기
+function openMenu(){if(menuOpen)return;menuOpen=true;AY&&AY.touchAll(true);const m=document.createElement('div');m.id='ymenu';const r=yomi.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-208,r.left+r.width/2-100))+'px';m.style.top=Math.max(8,r.top-150)+'px';
+ m.innerHTML='<b>요미</b><button data-a="set">설정</button><button data-a="off">요미 끄기</button><button data-a="close">닫기</button>';document.body.append(m);
+ m.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;closeMenu();if(a==='set')AY&&AY.openSettings();if(a==='off')AY&&AY.turnOff()};
+ setTimeout(()=>document.addEventListener('pointerdown',function f(e){if(!m.contains(e.target)){document.removeEventListener('pointerdown',f,true);closeMenu()}},true),50)}
+function closeMenu(){const m=document.getElementById('ymenu');if(m)m.remove();menuOpen=false;if(!open)AY&&AY.touchAll(false)}
 // 붙여넣기 목표: 폰에선 지금 글자를 쓰던 입력칸(안드로이드가 알려 줌), 없으면 화면 아래쪽
 function pasteRect(){if(!APP)return bar.getBoundingClientRect();const s=AY?AY.inputRect():'';if(s){const[a,b,c,d]=s.split(',').map(Number),k=devicePixelRatio;return{left:a/k,top:b/k,right:c/k,bottom:d/k,width:(c-a)/k,height:(d-b)/k,real:true}}
  return{left:innerWidth*.08,top:innerHeight*.86,right:innerWidth*.92,bottom:innerHeight*.86+44,width:innerWidth*.84,height:44,real:false}}

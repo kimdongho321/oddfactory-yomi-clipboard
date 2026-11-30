@@ -11,6 +11,9 @@ final class Prefs {
     static SharedPreferences p(Context c) { return c.getSharedPreferences("yomi", Context.MODE_PRIVATE); }
     static boolean on(Context c) { return p(c).getBoolean("on", true); }
     static void on(Context c, boolean v) { p(c).edit().putBoolean("on", v).apply(); }
+    /** 요미 크기(%) 50~150 */
+    static int scale(Context c) { return p(c).getInt("scale", 100); }
+    static void scale(Context c, int v) { p(c).edit().putInt("scale", Math.max(50, Math.min(150, v))).apply(); }
     static JSONArray list(Context c) {
         try { return new JSONArray(p(c).getString("clips", "[]")); } catch (Exception e) { return new JSONArray(); }
     }

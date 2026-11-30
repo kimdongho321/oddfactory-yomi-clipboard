@@ -84,15 +84,29 @@ public final class YomiService extends AccessibilityService {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return asset(r.getUrl()); }
-            @Override public void onPageFinished(WebView v, String url) { ready = true; sendClips(); if (pendingRemember != null) { remember(pendingRemember); pendingRemember = null; } }
+            @Override public void onPageFinished(WebView v, String url) { ready = true; sendClips(); applyScale(); if (pendingRemember != null) { remember(pendingRemember); pendingRemember = null; } }
         });
         webLp = base(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
         webLp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         wm.addView(web, webLp);
 
         touch = new View(this);
+        // 짧게 누름 = 터치(횟수는 화면 쪽에서 셈), 길게 누른 뒤 움직임 = 요미 옮기기
+        final float density = getResources().getDisplayMetrics().density;
+        final float[] down = new float[2]; final boolean[] drag = new boolean[1]; final boolean[] moved = new boolean[1];
+        final Runnable longPress = () -> { drag[0] = true; js("Yomi.dragStart()"); };
         touch.setOnTouchListener((v, e) -> {
-            if (e.getActionMasked() == MotionEvent.ACTION_UP) js("Yomi.tap()");
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: down[0] = e.getRawX(); down[1] = e.getRawY(); drag[0] = false; moved[0] = false; main.postDelayed(longPress, 420); break;
+                case MotionEvent.ACTION_MOVE: {
+                    float dx = e.getRawX() - down[0], dy = e.getRawY() - down[1];
+                    if (!drag[0] && Math.hypot(dx, dy) > 12 * density) { moved[0] = true; main.removeCallbacks(longPress); }
+                    if (drag[0]) js("Yomi.dragMove(" + dx / density + "," + dy / density + ")");
+                    break;
+                }
+                case MotionEvent.ACTION_UP: main.removeCallbacks(longPress); if (drag[0]) js("Yomi.dragEnd()"); else if (!moved[0]) js("Yomi.tap()"); drag[0] = false; break;
+                case MotionEvent.ACTION_CANCEL: main.removeCallbacks(longPress); if (drag[0]) js("Yomi.dragEnd()"); drag[0] = false; break;
+            }
             return true;
         });
         touchLp = base(1, 1);
@@ -133,7 +147,7 @@ public final class YomiService extends AccessibilityService {
         return new WebResourceResponse(type, type.startsWith("text/") ? "UTF-8" : null, code, code == 200 ? "OK" : "No", h, in);
     }
     static String mime(String p) {
-        return p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".png") ? "image/png" : p.endsWith(".json") ? "application/json" : "text/plain";
+        return p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".png") ? "image/png" : p.endsWith(".json") ? "application/json" : p.endsWith(".ttf") ? "font/ttf" : "text/plain";
     }
 
     void js(String code) { if (web != null && ready) main.post(() -> { if (web != null) web.evaluateJavascript(code, null); }); }
@@ -174,8 +188,13 @@ public final class YomiService extends AccessibilityService {
         }
         /** 운석이 부서져 글자가 될 때: 입력칸에 글자를 넣는다(안 되면 클립보드에 복사). */
         @JavascriptInterface public void paste(String text) { main.post(() -> insert(text)); }
+        /** 세 번 터치 메뉴: 설정 화면 열기 */
+        @JavascriptInterface public void openSettings() { main.post(() -> { android.content.Intent i = new android.content.Intent(YomiService.this, MainActivity.class); i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }); }
+        /** 세 번 터치 메뉴: 요미 끄기(화면·타이머·터치 창 모두 정리) */
+        @JavascriptInterface public void turnOff() { main.post(() -> { Prefs.on(YomiService.this, false); hide(); }); }
     }
 
+    void applyScale() { js("Yomi.scale(" + Prefs.scale(this) + ")"); }
     void sendClips() { js("Yomi.clips(" + q(Prefs.list(this).toString()) + ")"); }
 
     // ---------- 글자 선택 감지 ----------
