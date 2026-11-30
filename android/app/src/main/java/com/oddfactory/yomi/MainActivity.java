@@ -95,11 +95,17 @@ public final class MainActivity extends Activity {
         Prefs.on(this, next);
         YomiService s = YomiService.current; if (s != null) s.setOn(next);
         refresh();
-        if (next) { /* 사용자 지시 2026-12-01: 요미 보이기 → 홈 화면으로 나가서 시작 */
-            android.content.Intent home = new android.content.Intent(android.content.Intent.ACTION_MAIN);
-            home.addCategory(android.content.Intent.CATEGORY_HOME);
-            home.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            try { startActivity(home); } catch (Exception e) { moveTaskToBack(true); }
+        if (next) { /* 사용자 지시 2026-12-01: 요미 보이기 → 앱 서랍이 아니라 홈 화면으로. 홈 버튼을 누른 것과 같게, 서랍이 남으면 한 번 더 */
+            if (s != null) {
+                s.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+                final YomiService ss = s;
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> ss.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME), 450);
+            } else {
+                android.content.Intent home = new android.content.Intent(android.content.Intent.ACTION_MAIN);
+                home.addCategory(android.content.Intent.CATEGORY_HOME);
+                home.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { startActivity(home); } catch (Exception e) { moveTaskToBack(true); }
+            }
         }
     }
 

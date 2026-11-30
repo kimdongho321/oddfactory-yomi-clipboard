@@ -157,12 +157,20 @@ function drawMoonBeams(bc){for(const b of moonBeams){const st=1/Math.max(1,(b.du
  const W=bc.canvas.width,H=bc.canvas.height,oc=moonBeamCanvas(W,H),o=oc.getContext('2d');o.clearRect(0,0,W,H);
  const far=Math.hypot(b.x1-b.x0,b.y1-b.y0),th=Math.atan((b.w1-b.w0)/far),back=b.w0/Math.tan(th),phi=Math.atan2(b.y1-b.y0,b.x1-b.x0),ax=b.x0-Math.cos(phi)*back,ay=b.y0-Math.sin(phi)*back,E=1.35;
  const cg=o.createConicGradient(phi-th*E,ax,ay),fr=x=>(x+E)*th/(Math.PI*2),col=(r,g2,bl,a)=>`rgba(${r},${g2},${bl},${a})`;
- for(const[x,c]of[[-E,col(190,165,255,0)],[-1.12,col(185,150,255,.12)],[-1,col(212,188,255,.44)],[-.88,col(190,160,255,.3)],[-.45,col(198,172,255,.3)],[0,col(228,214,255,.4)],[.45,col(198,172,255,.3)],[.88,col(190,160,255,.3)],[1,col(212,188,255,.44)],[1.12,col(185,150,255,.12)],[E,col(190,165,255,0)]])cg.addColorStop(Math.min(1,fr(x)),c);
+ for(const[x,c]of[[-E,col(180,150,255,0)],[-1.12,col(175,138,255,.17)],[-1,col(205,178,255,.58)],[-.88,col(182,148,255,.41)],[-.45,col(190,160,255,.41)],[0,col(222,204,255,.52)],[.45,col(190,160,255,.41)],[.88,col(182,148,255,.41)],[1,col(205,178,255,.58)],[1.12,col(175,138,255,.17)],[E,col(180,150,255,0)]])cg.addColorStop(Math.min(1,fr(x)),c);
  const R=back+far+40;o.beginPath();o.moveTo(ax,ay);o.lineTo(ax+Math.cos(phi-th*E)*R,ay+Math.sin(phi-th*E)*R);o.lineTo(ax+Math.cos(phi+th*E)*R,ay+Math.sin(phi+th*E)*R);o.closePath();o.fillStyle=cg;o.filter='blur(1.5px)';o.fill();o.filter='none';
  /* 길이 방향: 달 쪽은 투명하게 시작, 자라는 끝은 부드럽게 */
  const m=o.createLinearGradient(b.x0,b.y0,b.x1,b.y1),gw=Math.max(.02,b.grow);m.addColorStop(0,'rgba(0,0,0,0)');m.addColorStop(Math.min(.13,gw*.5),'rgba(0,0,0,1)');m.addColorStop(Math.max(Math.min(.13,gw*.5)+.001,gw*.7),'rgba(0,0,0,.85)');m.addColorStop(gw,'rgba(0,0,0,0)');if(gw<1)m.addColorStop(1,'rgba(0,0,0,0)');
  o.globalCompositeOperation='destination-in';o.fillStyle=m;o.fillRect(0,0,W,H);o.globalCompositeOperation='source-over';
- bc.save();bc.globalCompositeOperation='screen';bc.globalAlpha=b.a*.55;bc.filter='blur(10px)';bc.drawImage(oc,0,0);bc.filter='none';bc.globalAlpha=b.a;bc.drawImage(oc,0,0);bc.restore()}}
+ bc.save();bc.globalCompositeOperation='screen';bc.globalAlpha=b.a*.55;bc.filter='blur(10px)';bc.drawImage(oc,0,0);bc.filter='none';bc.globalAlpha=b.a;bc.drawImage(oc,0,0);bc.restore();
+ /* 사용자 지시 2026-12-01: 달빛 안에 별빛이 반짝이며 천천히 흘러내림 */
+ const ux=Math.cos(phi),uy=Math.sin(phi),qx=-uy,qy=ux,now=performance.now();b.sp=b.sp||[];
+ if(b.target&&b.sp.length<38)for(let k=0;k<1;k++)if(Math.random()<.75){const t=.08+Math.random()*Math.max(.02,gw*.92-.08);b.sp.push({t,x:(Math.random()*2-1)*.8,born:now,life:700+Math.random()*900,sz:1.1+Math.random()*2,v:.00002+Math.random()*.00005,c:['255,255,255','255,246,214','226,212,255'][Math.random()*3|0]})}
+ bc.save();bc.globalCompositeOperation='lighter';
+ b.sp=b.sp.filter(s=>{const age=(now-s.born)/s.life;if(age>=1)return false;s.t+=s.v*16.7;const d=s.t*far,w=b.w0+(b.w1-b.w0)*s.t,cx=b.x0+ux*d+qx*w*s.x,cy=b.y0+uy*d+qy*w*s.x,tw=Math.sin(age*Math.PI),r=s.sz*(.6+.6*tw);
+  bc.globalAlpha=b.a*tw*.8;bc.fillStyle=`rgba(${s.c},1)`;bc.beginPath();bc.moveTo(cx,cy-r*2.2);bc.quadraticCurveTo(cx,cy,cx+r*2.2,cy);bc.quadraticCurveTo(cx,cy,cx,cy+r*2.2);bc.quadraticCurveTo(cx,cy,cx-r*2.2,cy);bc.quadraticCurveTo(cx,cy,cx,cy-r*2.2);bc.fill();
+  bc.globalAlpha=b.a*tw*.5;bc.beginPath();bc.arc(cx,cy,r*.9,0,7);bc.fill();return true});
+ bc.restore()}}
 let _mbc=null;function moonBeamCanvas(w,h){if(!_mbc)_mbc=document.createElement('canvas');if(_mbc.width!==w||_mbc.height!==h){_mbc.width=w;_mbc.height=h}return _mbc}// ---------- 퇴장(사용자 지시 2026-12-01): 달빛이 내려오며 보라색 투명 계단이 한 칸씩 생기고, 요미가 총총총 올라가 사라짐 ----------
 async function exitScene(){if(window.__exiting)return;window.__exiting=true;stopCycle();clearTimeout(idleTimer);cancel();beamOn=false;moonArea(false);clipPanel(false);busy=true;state='exit';
  // 1) 오른쪽 위에 달이 뜸(사용자 지시 2026-12-01: 달에서 달빛·계단, 달과 함께 사라짐)
