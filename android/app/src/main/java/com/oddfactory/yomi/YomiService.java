@@ -220,7 +220,8 @@ public final class YomiService extends AccessibilityService {
             if (s != null && s.isEditable()) lastInput = s;
         }
         // 홈으로 나가거나 다른 화면으로 바뀌면 글자 선택은 끝난 것: 달빛 바로 끄기
-        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && selecting && !getPackageName().contentEquals(e.getPackageName() == null ? "" : e.getPackageName())) { selecting = false; lastSelText = null; js("Yomi.selCancel()"); return; }
+        // (글자 메뉴 팝업도 화면 바뀜으로 오므로) 조금 뒤에 고른 글자가 아직 선택돼 있는지 확인하고, 풀렸을 때만 끔
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && selecting && !getPackageName().contentEquals(e.getPackageName() == null ? "" : e.getPackageName())) { main.postDelayed(() -> { if (selecting && !stillSelected()) { selecting = false; lastSelText = null; js("Yomi.selCancel()"); } }, 350); return; }
         if (type != AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) return;
         if (e.getPackageName() != null && getPackageName().contentEquals(e.getPackageName())) return;
         int from = e.getFromIndex(), to = e.getToIndex();
@@ -231,7 +232,7 @@ public final class YomiService extends AccessibilityService {
             if (text.isEmpty()) return;
             Rect r = selectionRect(node, from, to);
             float k = getResources().getDisplayMetrics().density;
-            selecting = true; lastSelText = text;
+            selecting = true; lastSelText = text; selNode = node;
             js("Yomi.sel(" + q(text) + "," + r.left / k + "," + r.top / k + "," + r.right / k + "," + r.bottom / k + ")");
         } else if (selecting) {
             selecting = false;
@@ -240,6 +241,13 @@ public final class YomiService extends AccessibilityService {
     }
 
     String lastDebug = "", lastSelText;
+    AccessibilityNodeInfo selNode;
+    /** 고른 글자가 아직 선택돼 있나(앱을 떠났거나 선택이 풀리면 false) */
+    boolean stillSelected() {
+        try { if (selNode != null && selNode.refresh() && selNode.isVisibleToUser() && selNode.getTextSelectionEnd() > selNode.getTextSelectionStart()) return true; } catch (RuntimeException ignored) {}
+        AccessibilityNodeInfo f = focusedInput();
+        return f != null && f.getTextSelectionEnd() > f.getTextSelectionStart();
+    }
     /** 고른 글자들의 화면 위치. 글자별 위치를 앱이 알려 주면 그대로, 아니면 입력칸 글자 크기로 앞 글자 폭을 재서 계산(칸 전체로 가지 않게). */
     Rect selectionRect(AccessibilityNodeInfo node, int from, int to) {
         Rect out = new Rect();
