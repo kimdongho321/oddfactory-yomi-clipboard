@@ -27,5 +27,6 @@ final class Prefs {
         for (int i = 0; i < old.length() && next.length() < MAX; i++) { String s = old.optString(i); if (!s.equals(text)) next.put(s); }
         p(c).edit().putString("clips", next.toString()).apply();
     }
+    static void remove(Context c, String text) { JSONArray old = list(c), next = new JSONArray(); boolean done = false; for (int i = 0; i < old.length(); i++) { String s = old.optString(i); if (!done && s.equals(text)) { done = true; continue; } next.put(s); } p(c).edit().putString("clips", next.toString()).apply(); }
     static void clear(Context c) { p(c).edit().putString("clips", "[]").apply(); }
 }

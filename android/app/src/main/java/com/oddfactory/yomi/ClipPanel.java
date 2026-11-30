@@ -26,7 +26,7 @@ import org.json.JSONArray;
  * X로만 닫힘, 제목 줄을 끌면 이동, 오른쪽 아래 손잡이로 가로·세로 크기 조절(위치·크기 기억).
  */
 final class ClipPanel {
-    interface Host { void pick(String text); void close(); }
+    interface Host { void pick(String text); void close(); void remove(String text); }
 
     final Context c; final WindowManager wm; final Host host; final float d;
     final WindowManager.LayoutParams lp;
@@ -116,6 +116,11 @@ final class ClipPanel {
             if (fl != null) { ImageView im = new ImageView(c); im.setImageBitmap(fl); row.addView(im, new LinearLayout.LayoutParams(px(26), px(26))); }
             TextView t = text(s, false); t.setMaxLines(2); t.setEllipsize(TextUtils.TruncateAt.END); t.setPadding(px(10), 0, 0, 0);
             row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            // 줄 맨 오른쪽 X: 이 글 지우기
+            TextView del = new TextView(c); del.setText("✕"); del.setTextSize(13); del.setTextColor(Color.parseColor("#f4f0ff")); del.setGravity(Gravity.CENTER);
+            GradientDrawable db = new GradientDrawable(); db.setShape(GradientDrawable.OVAL); db.setColor(Color.parseColor("#2b2748")); db.setStroke((int) (1.5f * d), Color.parseColor("#8e7fe0")); del.setBackground(db);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(px(26), px(26)); dl.leftMargin = px(8); row.addView(del, dl);
+            del.setOnClickListener(v -> host.remove(s));
             row.setOnClickListener(v -> host.pick(s));
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = px(6); list.addView(row, rl);
         }

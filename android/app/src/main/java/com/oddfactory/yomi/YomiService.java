@@ -192,7 +192,7 @@ public final class YomiService extends AccessibilityService {
         /** 운석이 부서져 글자가 될 때: 입력칸에 글자를 넣는다(안 되면 클립보드에 복사). */
         @JavascriptInterface public String debug() { return lastDebug; }
         /** 기억한 꽃 목록 창(안드로이드 창) 열기·닫기·흐리게 */
-        @JavascriptInterface public void panel(boolean on) { main.post(() -> { if (!on) { if (panel != null) panel.hide(); return; } if (panel == null) panel = new ClipPanel(YomiService.this, wm, new ClipPanel.Host() { public void pick(String t) { js("Yomi.pick(" + q(t) + ")"); } public void close() { js("Yomi.closeClip()"); } }); AccessibilityNodeInfo n = focusedInput(); int top = -1; if (n != null) { Rect r = new Rect(); n.getBoundsInScreen(r); top = r.top; } panel.show(Prefs.list(YomiService.this), top); }); }
+        @JavascriptInterface public void panel(boolean on) { main.post(() -> { if (!on) { if (panel != null) panel.hide(); return; } if (panel == null) panel = new ClipPanel(YomiService.this, wm, new ClipPanel.Host() { public void pick(String t) { js("Yomi.pick(" + q(t) + ")"); } public void close() { js("Yomi.closeClip()"); } public void remove(String t) { Prefs.remove(YomiService.this, t); sendClips(); panel.show(Prefs.list(YomiService.this), -1); } }); AccessibilityNodeInfo n = focusedInput(); int top = -1; if (n != null) { Rect r = new Rect(); n.getBoundsInScreen(r); top = r.top; } panel.show(Prefs.list(YomiService.this), top); }); }
         @JavascriptInterface public void panelDim(boolean on) { main.post(() -> { if (panel != null) panel.dim(on); }); }
         @JavascriptInterface public void paste(String text) { main.post(() -> insert(text)); }
         /** 세 번 터치 메뉴: 설정 화면 열기 */
