@@ -200,7 +200,7 @@ public final class YomiService extends AccessibilityService {
         /** 세 번 터치 메뉴: 요미 끄기(화면·타이머·터치 창 모두 정리) */
         @JavascriptInterface public void turnOff() { main.post(() -> exitThenHide()); }
         /** 퇴장 연출이 끝나면 창 정리 */
-        @JavascriptInterface public void exitDone() { main.post(() -> { if (exiting) { exiting = false; hide(); } }); }
+        @JavascriptInterface public void exitDone() { main.post(() -> { exiting = false; Prefs.on(YomiService.this, false); hide(); }); }
     }
 
     void applyScale() { js("Yomi.scale(" + Prefs.scale(this) + ")"); }
