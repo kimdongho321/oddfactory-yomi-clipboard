@@ -120,7 +120,7 @@ public final class MainActivity extends Activity {
         dialog("글꼴 이용 고지", "이 앱의 글꼴은 넥슨 메이플스토리 서체(Light/Bold)입니다.\n\n" + body, "닫기", null, null, null);
     }
 
-    void quit() { Prefs.on(this, false); YomiService s = YomiService.current; if (s != null) s.setOn(false); finishAndRemoveTask(); }
+    void quit() { Prefs.on(this, false); YomiService s = YomiService.current; if (s != null) s.exitThenHide(); finishAndRemoveTask(); }
 
     // ---------- 꾸밈(메이플체·둥근 패널·굵은 테두리) ----------
     void dialog(String title, String msg, String ok, Runnable okRun, String other, Runnable otherRun) {

@@ -198,7 +198,9 @@ public final class YomiService extends AccessibilityService {
         /** 세 번 터치 메뉴: 설정 화면 열기 */
         @JavascriptInterface public void openSettings() { main.post(() -> { android.content.Intent i = new android.content.Intent(YomiService.this, MainActivity.class); i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }); }
         /** 세 번 터치 메뉴: 요미 끄기(화면·타이머·터치 창 모두 정리) */
-        @JavascriptInterface public void turnOff() { main.post(() -> { Prefs.on(YomiService.this, false); hide(); }); }
+        @JavascriptInterface public void turnOff() { main.post(() -> exitThenHide()); }
+        /** 퇴장 연출이 끝나면 창 정리 */
+        @JavascriptInterface public void exitDone() { main.post(() -> { if (exiting) { exiting = false; hide(); } }); }
     }
 
     void applyScale() { js("Yomi.scale(" + Prefs.scale(this) + ")"); }
@@ -217,6 +219,8 @@ public final class YomiService extends AccessibilityService {
             AccessibilityNodeInfo s = e.getSource();
             if (s != null && s.isEditable()) lastInput = s;
         }
+        // 홈으로 나가거나 다른 화면으로 바뀌면 글자 선택은 끝난 것: 달빛 바로 끄기
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && selecting && !getPackageName().contentEquals(e.getPackageName() == null ? "" : e.getPackageName())) { selecting = false; lastSelText = null; js("Yomi.selCancel()"); return; }
         if (type != AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) return;
         if (e.getPackageName() != null && getPackageName().contentEquals(e.getPackageName())) return;
         int from = e.getFromIndex(), to = e.getToIndex();
@@ -340,5 +344,8 @@ public final class YomiService extends AccessibilityService {
     }
 
     // ---------- 켜기/끄기(설정 화면) ----------
-    void setOn(boolean on) { if (on) show(); else hide(); }
+    boolean exiting;
+    /** 끄기: 퇴장 연출(달빛 계단) 뒤에 창을 닫음. 연출이 안 끝나도 5초 뒤엔 닫음 */
+    void exitThenHide() { Prefs.on(this, false); if (web == null || !ready) { hide(); return; } exiting = true; js("Yomi.exit()"); main.postDelayed(() -> { if (exiting) { exiting = false; hide(); } }, 5000); }
+    void setOn(boolean on) { if (on) show(); else exitThenHide(); }
 }
