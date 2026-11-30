@@ -39,6 +39,7 @@ html.app body,html.app #ymenu,html.app .fl span{font-family:Maple,sans-serif}
 #yomi.held{filter:drop-shadow(0 6px 6px #0006)}html.app,html.app body{background:transparent!important;margin:0;overflow:hidden}
 html.app header,html.app main>div:last-child,html.app #ctl,html.app #strip,html.app #info,html.app #bar{display:none!important}
 html.app main{display:block;padding:0;max-width:none;margin:0}
+html.app #moon{width:96px;right:18px;top:40px}
 html.app #stage{position:fixed;inset:0;width:100vw;height:100vh;aspect-ratio:auto;border:0;border-radius:0;background:transparent}
 html.app #yomi{width:calc(162px * var(--ys,1));bottom:6%}html.app #yomi.wide{width:calc(243px * var(--ys,1));margin-left:calc(-40.5px * var(--ys,1))}/* 폴드 펼쳐도 같은 크기: 화면 비율(vw) 대신 고정 크기 */#gfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #beam{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}/* 달빛 비추기: 화면 전체 위(실제 앱의 오버레이처럼) 지팡이 끝 → 선택한 글자 */
@@ -190,8 +191,16 @@ function dozeLoop(v){const d=seq('doze'+(v||''));const ms=n=>/_k1$/.test(n)?520:
 async function wake(){if(state!=='doze'&&state!=='sitting')return;cancel();state='waking';await once(seq('sit').slice().reverse(),100)}
 // ---------- 등장 ----------
 async function enter(){busy=true;cancel();const e=seq('enter'),land=Math.max(1,e.indexOf('enter_k3')),slow=1800/land;
- yomi.animate([{transform:'translateY(-120%)'},{transform:'translateY(0)'}],{duration:T(1800),easing:'cubic-bezier(.25,.1,.35,1)'});
- burst(...yp(.45,.1),24,MOON,2.5,.04);
+ // 등장(사용자 지시 2026-12-01, 퇴장과 통일): 오른쪽 위에 달이 뜨고, 달빛 줄기를 따라 요미가 달에서 내려옴(작게→원래 크기)
+ const moon=$('#moon');moon.classList.add('on');yomi.style.opacity='0';await wait(650);
+ const s0=stage.getBoundingClientRect(),mr=moon.getBoundingClientRect(),yr=yomi.getBoundingClientRect();
+ const mx=mr.left-s0.left+mr.width*.5,my=mr.top-s0.top+mr.height*.5,fx=yr.left-s0.left+yr.width*.5,fy=yr.bottom-s0.top;
+ const len=Math.hypot(fx-mx,fy-my),ang=Math.atan2(fx-mx,fy-my)*180/Math.PI,col=document.createElement('div');col.className='exitBeam';
+ col.style.left=(mx-stage.clientWidth*.11)+'px';col.style.top=my+'px';col.style.width=(stage.clientWidth*.22)+'px';col.style.height=len+'px';col.style.transform='rotate('+(-ang)+'deg)';stage.append(col);
+ col.animate([{opacity:0,clipPath:'inset(0 0 100% 0)'},{opacity:1,clipPath:'inset(0 0 0 0)'}],{duration:T(550),easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});await wait(450);
+ burst(mx,my,20,MOON,2.4,.01);yomi.style.opacity='';
+ const dx=mx-fx,dy=my-fy;yomi.animate([{transform:'translate('+dx+'px,'+(dy+yr.height*.3)+'px) scale(.35)',opacity:0,offset:0},{opacity:1,offset:.15},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:T(1800),easing:'cubic-bezier(.3,.1,.35,1)'});
+ setTimeout(()=>{col.animate([{opacity:1},{opacity:0}],{duration:T(600),fill:'forwards'});moon.classList.remove('on');setTimeout(()=>col.remove(),T(700))},T(1900));
  await once(e,n=>e.indexOf(n)<land?slow:110,n=>{if(n==='enter_k3')burst(...yp(.4,.97),12,['#e9dcff','#c3a6ff'],2,.05)});busy=false;standIdle()}
 
 // ---------- 달빛 이펙트(도트): 바닥 달빛 영역 + 십자 별가루 ----------
