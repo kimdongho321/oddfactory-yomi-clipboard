@@ -27,7 +27,12 @@ main>*{min-width:0}
 @font-face{font-family:Maple;src:url(/fonts/Maplestory-Light.ttf);font-weight:300 400}
 @font-face{font-family:Maple;src:url(/fonts/Maplestory-Bold.ttf);font-weight:700}
 html.app body,html.app #ymenu,html.app .fl span{font-family:Maple,sans-serif}
-#ymenu{position:fixed;z-index:60;width:200px;background:#2b2748f2;border:3px solid #b8a6ff;border-radius:18px;padding:10px;display:grid;gap:8px;color:#f4f0ff;box-shadow:0 6px 24px #0008}
+#clipPanel{position:fixed;left:5%;right:5%;top:12%;max-height:48vh;overflow-y:auto;z-index:55;background:#2b2748e8;border:3px solid #b8a6ff;border-radius:18px;padding:10px;display:grid;gap:8px;color:#f4f0ff;box-shadow:0 8px 28px #0009;opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s;font-family:Maple,sans-serif}
+#clipPanel.on{opacity:1;transform:none}
+#clipPanel .cpT{font-weight:700;font-size:15px;text-align:center}#clipPanel .cpE{font-size:14px;opacity:.85;text-align:center;padding:8px}
+#clipPanel .cpC{display:flex;gap:10px;align-items:center;text-align:left;font:inherit;font-size:14px;background:#3a3466;color:#f4f0ff;border:2px solid #6e5fc0;border-radius:14px;padding:8px 10px}
+#clipPanel .cpC img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated;flex:none;filter:drop-shadow(0 0 6px #bfe0ff)}
+#clipPanel .cpC span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all;line-height:1.35}#ymenu{position:fixed;z-index:60;width:200px;background:#2b2748f2;border:3px solid #b8a6ff;border-radius:18px;padding:10px;display:grid;gap:8px;color:#f4f0ff;box-shadow:0 6px 24px #0008}
 #ymenu b{font-weight:700;text-align:center;font-size:17px}
 #ymenu button{font:inherit;font-size:16px;font-weight:700;background:#b8a6ff;color:#1d1838;border:0;border-radius:12px;padding:10px}
 #yomi.held{filter:drop-shadow(0 6px 6px #0006)}html.app,html.app body{background:transparent!important;margin:0;overflow:hidden}
@@ -218,7 +223,7 @@ async function moonUp(){beamOn=true;await once(seq('moonUp'),120);if(state!=='se
 // ---------- 글 선택 중: 꽃 쑥쑥 + 지팡이 들어 달빛 비추기 ----------
 async function startSelect(){if(busy||open||state==='select')return;clearTimeout(idleTimer);stopCycle();await wake();state='select';moonArea(true);
  if(seq('moonHold').length){await moonUp()}else{await once(seq('twirl'),95);if(state!=='select')return;loop(seq('sprinkle'),140)}
- clearInterval(sproutTimer);sprouts=[];addSprout();sproutTimer=setInterval(addSprout,T(520))}
+ clearInterval(sproutTimer);sprouts=[]}// 글 고르는 동안 꽃이 피어나던 것은 뺌(사용자 지시 2026-12-01)
 function addSprout(){if(state!=='select')return;const b=yb(),max=9;if(sprouts.length>=max)return;
  // 첫 송이는 요미 앞(빛나는 꽃), 나머지는 요미 둘레 일정 범위 안
  const i=sprouts.length,lo=b.x+b.w*.02,hi=b.x+b.w*1.0;let x;
@@ -246,15 +251,17 @@ async function saveBloom(text){clearInterval(sproutTimer);busy=true;state='save'
  d.style.transform='scale(.7)';d.getAnimations().forEach(a=>a.cancel());await wait(120);
  flyToRing(d,text,850);await wait(950);busy=false;standIdle()}
 function gatherTick(){try{gatherDraw()}catch(e){console.warn(e)}requestAnimationFrame(gatherTick)}
-function gatherDraw(){if(gathers.length){const tip=tipPt();
- gathers=gathers.filter(q=>q.land?!(q.g&&q.g.fade>=1):q.t<1);for(const q of gathers){if(!paused)q.t+=q.sp;const k=Math.min(1,Math.max(0,q.t));if(q.t<0)continue;
+let gLast=performance.now();
+function gatherDraw(){const gNow=performance.now(),gdt=Math.min(4,(gNow-gLast)/16.7);gLast=gNow;// 화면이 느린 폰에서도 같은 시간에 끝나게 프레임 수가 아니라 시간 기준
+if(gathers.length){const tip=tipPt();
+ gathers=gathers.filter(q=>q.land?!(q.g&&q.g.fade>=1):q.t<1);for(const q of gathers){if(!paused)q.t+=q.sp*gdt;const k=Math.min(1,Math.max(0,q.t));if(q.t<0)continue;
   if(q.trailPts){const pts=q.trailPts;bc.save();bc.globalCompositeOperation='lighter';bc.lineCap='round';bc.lineJoin='round';for(const[w,c]of[[16,'rgba(190,160,255,'+(.35*(1-k))+')'],[5,'rgba(255,248,230,'+(.8*(1-k))+')']]){bc.filter=w>10?'blur(4px)':'none';bc.strokeStyle=c;bc.lineWidth=w;bc.beginPath();pts.forEach((p,j)=>j?bc.lineTo(p[0],p[1]):bc.moveTo(p[0],p[1]));bc.stroke()}bc.filter='none';bc.restore();continue}
   if(q.ring){bc.save();bc.globalCompositeOperation='lighter';bc.translate(q.x,q.y);bc.scale(1,.32);bc.lineCap='round';const R=40+k*170,al=1-k;
    for(let j=0;j<3;j++){const s0=k*5+j*2.1;bc.filter='blur(6px)';bc.strokeStyle='rgba(170,120,255,'+(.55*al)+')';bc.lineWidth=26*(1-k*.5);bc.beginPath();bc.arc(0,0,R*(1-j*.18),s0,s0+2.4);bc.stroke();bc.filter='none';bc.strokeStyle='rgba(245,235,255,'+(.8*al)+')';bc.lineWidth=4;bc.beginPath();bc.arc(0,0,R*(1-j*.18),s0,s0+2.4);bc.stroke()}
    bc.restore();continue}
   if(q.flash){bc.save();bc.globalCompositeOperation='lighter';let fg=bc.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s*(1+k));fg.addColorStop(0,`rgba(255,250,235,${.9*(1-k)})`);fg.addColorStop(1,'rgba(190,160,255,0)');bc.fillStyle=fg;bc.beginPath();bc.arc(q.x,q.y,q.s*(1+k),0,6.283);bc.fill();bc.restore();continue}
   if(q.fall){sparkle(bc,q.x0+(q.cx-q.x0)*k,q.y0+(q.cy-q.y0)*k,q.s*(1-k),1-k);continue}
-  if(q.dest){const D2=q.dest,e=k*k*(3-2*k),x=(1-e)*(1-e)*q.x0+2*(1-e)*e*q.cx+e*e*D2[0],y=(1-e)*(1-e)*q.y0+2*(1-e)*e*q.cy+e*e*D2[1];if(q.land){if(q.g.swap&&!paused)q.g.fade=Math.min(1,(q.g.fade||0)+.05);const hold=1-(q.g.fade||0);bc.save();bc.globalAlpha=(k<.1?k*10:1)*hold;bc.shadowColor='#b9a0ff';bc.shadowBlur=6;bc.fillStyle=k>=1?'#5b3fd0':'#8a6cff';const z=k>=1?2.4:q.s*2.2;bc.fillRect(x-z/2,y-z/2,z,z);bc.restore();if(k<1)sparkle(bc,x,y,q.s,.5);continue}sparkle(bc,x,y,q.s*(1-k*.6),k<.1?k*10:(k>.85?(1-k)/.15:1));continue}
+  if(q.dest){const D2=q.dest,e=k*k*(3-2*k),x=(1-e)*(1-e)*q.x0+2*(1-e)*e*q.cx+e*e*D2[0],y=(1-e)*(1-e)*q.y0+2*(1-e)*e*q.cy+e*e*D2[1];if(q.land){if(q.g.swap&&!paused)q.g.fade=Math.min(1,(q.g.fade||0)+.05*gdt);const hold=1-(q.g.fade||0);bc.save();bc.globalAlpha=(k<.1?k*10:1)*hold;bc.fillStyle=k>=1?'#5b3fd0':'#8a6cff';const z=k>=1?(APP?3.2:2.4):q.s*2.4;bc.fillRect(x-z/2,y-z/2,z,z);bc.restore();if(k<1)sparkle(bc,x,y,q.s,.5);continue}sparkle(bc,x,y,q.s*(1-k*.6),k<.1?k*10:(k>.85?(1-k)/.15:1));continue}
   if(!tip)continue;
   if(q.orbit){const a=q.a+k*9,r=q.r*(1-k);sparkle(bc,tip[0]+Math.cos(a)*r,tip[1]+Math.sin(a)*r*.6,q.s,1-k*.5);continue}
   const e=k*k*(3-2*k),x=(1-e)*(1-e)*q.x0+2*(1-e)*e*q.cx+e*e*tip[0],y=(1-e)*(1-e)*q.y0+2*(1-e)*e*q.cy+e*e*tip[1];sparkle(bc,x,y,q.s*(1-k*.4),k<.1?k*10:1)}}}
@@ -294,18 +301,21 @@ function flyToRing(el,text,dur=1500){const r=el.getBoundingClientRect(),s=stage.
   if(k<1)requestAnimationFrame(f);else{el.remove();burst(tx,ty,30,MOON,3,.02);addClip(text)}})(t0)}
 function addClip(text){clips.unshift(text);clips=clips.slice(0,8);renderClips()}
 function renderClips(){const c=$('#clips');c.innerHTML='';if(!clips.length){c.innerHTML='<span style="font-size:13px;opacity:.7">아직 없어요</span>';return}clips.forEach(t=>{const b=document.createElement('button');b.textContent='🌼 '+t;b.onclick=()=>{if(!open)openClip().then(()=>pickClip(t));else pickClip(t)};c.append(b)})}
-// ---------- 두 번 터치: 클립보드(꽃밭) ----------
+// 기억한 글 목록 카드(메이플체): 달바라기 아이콘 + 글 앞부분 두 줄, 누르면 운석 붙여넣기
+function clipPanel(on){let el=document.getElementById('clipPanel');if(!on){if(el){el.classList.remove('on');setTimeout(()=>el.remove(),250)}return}
+ if(el)el.remove();el=document.createElement('div');el.id='clipPanel';
+ el.innerHTML='<div class="cpT">기억한 꽃 '+clips.length+'송이</div>'+(clips.length?'':'<div class="cpE">아직 기억한 글이 없어요. 글을 고르고 요미를 눌러 보세요.</div>');
+ clips.forEach(t=>{const c=document.createElement('button');c.className='cpC';c.innerHTML='<img src="flower.png" alt=""><span></span>';c.querySelector('span').textContent=t;c.onclick=e=>{e.stopPropagation();pickClip(t)};el.append(c)});
+ el.addEventListener('click',e=>e.stopPropagation());document.body.append(el);requestAnimationFrame(()=>el.classList.add('on'))}// ---------- 두 번 터치: 클립보드(꽃밭) ----------
 let swayTimer=null;
 async function openClip(){if(busy)return;if(open){return closeClip()}busy=true;clearTimeout(idleTimer);stopCycle();await wake();if(state==='select')endSelect();open=true;state='open';
  const b=yb();const kneel=once(seq('kneel'),130);
- // 꽃밭이 쑥: 저장된 꽃 + 장식 꽃
- const n=Math.max(clips.length,1);const span=[W()*.04,W()*.96];
- for(let i=0;i<14;i++){await wait(45);const x=span[0]+(span[1]-span[0])*(i+.5)/14+(Math.random()-.5)*20;flower(x,b.h*(.13+Math.random()*.07),{front:Math.random()<.3})}
- clips.forEach((t,i)=>{const x=i===0?b.x+b.w*.2:span[0]+(i/(n))*(b.x-span[0]-10)+20;flower(x,i===0?b.h*.34:b.h*.26,{glow:i===0,front:true,label:t,clip:t})});
+ // 달이 뜨고 꽃밭이 솟은 뒤, 기억한 글은 꽃 위 글씨 대신 목록 카드로(긴 글도 겹치지 않게, 위아래로 넘김)
+ fieldUp();clipPanel(true);
  await kneel;busy=false;swayLoop()}
 function swayLoop(){const s=seq('sway');let i=0;cancel();fillStrip(s);const my=token;
  (function step(){if(my!==token||state!=='open')return;if(paused){loopTimer=setTimeout(step,50);return}let n=s[i%s.length];if(n==='look_k1'&&Math.random()<.45&&has('look_blink')){show('look_blink');loopTimer=setTimeout(()=>{show(n);loopTimer=setTimeout(step,T(170))},T(120));i++;return}show(n);i++;loopTimer=setTimeout(step,T(n.startsWith('sway_k')?260:170))})()}
-async function closeClip(){busy=true;cancel();clearFlowers();open=false;await once(seq('kneel').slice().reverse(),110);busy=false;standIdle()}
+async function closeClip(){busy=true;cancel();clearFlowers();clipPanel(false);fieldDown();open=false;await once(seq('kneel').slice().reverse(),110);busy=false;standIdle()}
 // ---------- 붙여넣기(사용자 결정 2026-12-01): 지팡이를 휘둘러 보라색 운석을 대각선으로 떨굼 → 입력칸에 부딪혀 부서지며 별빛·달빛이 흩어지고 글자가 됨 ----------
 let meteors=[];
 function meteorTick(){if(meteors.length){meteors=meteors.filter(m=>!m.done);for(const m of meteors){if(!paused)m.t+=m.sp;const k=Math.min(1,m.t),e=k*k;
@@ -323,7 +333,7 @@ function meteorTick(){if(meteors.length){meteors=meteors.filter(m=>!m.done);for(
  requestAnimationFrame(meteorTick)}
 meteorTick();
 async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=pasteRect();
- const hx=br.left+Math.min(br.width*.5,24+text.length*7),hy=br.top+br.height/2;// 떨어질 곳: 입력칸 글자 시작 근처
+ const hx=br.cx!=null?Math.min(br.right-20,br.cx+20):br.left+Math.min(br.width*.5,24+text.length*7),hy=br.top+br.height/2;// 폰: 글자가 실제로 들어갈 커서 자리// 떨어질 곳: 입력칸 글자 시작 근처
  let hit=null;const hitP=new Promise(r=>hit=r);
  // 지팡이 휘두르기(빠르게 한 바퀴) → 마지막에 운석 발사
  await once(SWQ.slice(0,7),n=>n==='sw0'?260:40);show('sw0');
@@ -339,16 +349,16 @@ async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=pasteRect()
  // 흩어진 별빛이 그대로 글자 모양으로 모임(사용자 지시 2026-12-01): 입력칸 글꼴로 글자를 그려 점을 뽑고, 빛 조각 하나하나가 그 점으로 날아가 글자를 이룸 → 다 모이면 진짜 글자로 바뀜
  const cs=getComputedStyle(bar),fs=APP?Math.max(14,Math.min(22,br.height*.42)):parseFloat(cs.fontSize),font=(APP?'400':cs.fontWeight)+' '+fs+'px '+(APP?'sans-serif':cs.fontFamily);
  const mc=document.createElement('canvas').getContext('2d');mc.font=font;
- const x0=br.left+(APP?14:parseFloat(cs.paddingLeft))+mc.measureText(before).width,tw=Math.ceil(mc.measureText(text).width)+4,th=Math.ceil(fs*1.5);
+ const x0=(APP&&br.cx!=null?br.cx:br.left+(APP?14:parseFloat(cs.paddingLeft)))+mc.measureText(before).width,tw=Math.ceil(mc.measureText(text).width)+4,th=Math.ceil(fs*1.5);
  mc.canvas.width=tw;mc.canvas.height=th;mc.font=font;mc.textBaseline='middle';mc.fillStyle='#000';mc.fillText(text,0,th/2);
  const px=mc.getImageData(0,0,tw,th).data,pts=[],step=Math.max(2,Math.round(fs/7));
  for(let y=0;y<th;y+=step)for(let x=0;x<tw;x+=step)if(px[(y*tw+x)*4+3]>110)pts.push([x0+x,hy-th/2+y]);
- pts.sort(()=>Math.random()-.5);const glyph={swap:false,fade:0};const use=pts.slice(0,Math.min(pts.length,900));
+ pts.sort(()=>Math.random()-.5);const glyph={swap:false,fade:0};const use=pts.slice(0,Math.min(pts.length,APP?420:900));
  use.forEach(([gx,gy],i)=>{const a=Math.random()*6.283,r=30+Math.random()*110;
   gathers.push({x0:ix+Math.cos(a)*8,y0:iy+Math.sin(a)*8,cx:ix+Math.cos(a)*r,cy:iy+Math.sin(a)*r*.6-50-Math.random()*40,t:-Math.random()*.3,sp:.026+Math.random()*.012,s:1.1+Math.random()*1.2,dest:[gx,gy],land:true,g:glyph})});
  // 빛 조각이 거의 다 내려앉으면 바로 진짜 글자로 바꿈(별빛은 그 위에서 서서히 사라짐 → 끊김 없이 이어짐)
  await new Promise(r=>{const L=gathers.filter(q=>q.g===glyph),t0=performance.now();(function c(){if(L.filter(q=>q.t>=1).length>=L.length*.9||performance.now()-t0>T(2500))r();else requestAnimationFrame(c)})()});
- if(APP){glyph.swap=true;AY&&AY.paste(text);await wait(500);return}
+ if(APP){await wait(380);glyph.swap=true;AY&&AY.paste(text);await wait(500);return}// 폰: 별빛 글자를 잠깐 보여 준 뒤 진짜 글자로
  bar.textContent=before+text;const sp2=document.createElement('span');
  bar.innerHTML='';bar.append(document.createTextNode(before));sp2.textContent=text;sp2.style.textShadow='0 0 8px #c9b6ff,0 0 16px #9d86ff';bar.append(sp2);
  glyph.swap=true;sp2.animate([{opacity:.35},{opacity:1}],{duration:T(330),easing:'ease-out'});
@@ -428,12 +438,14 @@ window.Yomi={
  tap(){if(menuOpen){return}tapN++;clearTimeout(tapT);if(tapN>=3){tapN=0;openMenu();return}
   tapT=setTimeout(()=>{const n=tapN;tapN=0;if(busy)return;if(n===2){openClip();return}if(state==='select')save(lastSel);else if(state==='doze'){wake().then(standIdle)}},300)},
  // 길게 눌러 끌어 옮기기(놓은 자리 유지)
- dragStart(){cancel();if(has('ck_mL'))show('ck_mL');clearTimeout(tapT);tapN=0;stopCycle();clearTimeout(idleTimer);dragging=true;const r=yomi.getBoundingClientRect(),s=stage.getBoundingClientRect();dragO={x:r.left-s.left,y:s.bottom-r.bottom};yomi.classList.add('held')},
+ dragStart(){cancel();if(state==='select')beamOn=false;if(has('ck_mL'))show('ck_mL');clearTimeout(tapT);tapN=0;stopCycle();clearTimeout(idleTimer);dragging=true;const r=yomi.getBoundingClientRect(),s=stage.getBoundingClientRect();dragO={x:r.left-s.left,y:s.bottom-r.bottom};yomi.classList.add('held')},
  dragMove(dx,dy){if(!dragging)return;const s=stage.getBoundingClientRect(),w=yomi.getBoundingClientRect().width,h=yomi.getBoundingClientRect().height;
   const x=Math.max(-w*.3,Math.min(s.width-w*.7,dragO.x+dx)),y=Math.max(0,Math.min(s.height-h*.6,dragO.y-dy));yomi.style.left=x+'px';yomi.style.bottom=y+'px';
   // 볼 당김: 끄는 방향 쪽 볼이 늘어남(조금 → 많이)
   const ad=Math.abs(dx),side=dx<0?'L':'R',n=ad>40?'ck_'+side:'ck_m'+side;if(has(n))show(n)},
- dragEnd(){if(!dragging)return;dragging=false;yomi.classList.remove('held');show(has('ck_mL')?'ck_mL':'idle_k0');setTimeout(()=>{if(!dragging&&state==='idle')show('idle_k0')},T(120));const s=stage.getBoundingClientRect(),r=yomi.getBoundingClientRect();homeLeft=(r.left-s.left)/s.width;yomi.style.left=homeLeft*100+'%';if(state==='idle')setIdleTimer()},
+ dragEnd(){if(!dragging)return;dragging=false;yomi.classList.remove('held');show(has('ck_mL')?'ck_mL':'idle_k0');
+  // 놓으면 하던 동작으로 돌아감(글자 선택 중이면 달빛 비추기 자세, 꽃밭이 열려 있으면 꽃밭 대기, 아니면 대기)
+  setTimeout(()=>{if(dragging)return;if(state==='select'){beamOn=true;loop(seq('moonHold'),620)}else if(open)swayLoop();else if(state==='doze')dozeLoop();else{state='idle';show('idle_k0')}},T(120));const s=stage.getBoundingClientRect(),r=yomi.getBoundingClientRect();homeLeft=(r.left-s.left)/s.width;yomi.style.left=homeLeft*100+'%';if(state==='idle')setIdleTimer()},
  remember(text){lastSel=String(text).slice(0,200);appSel={left:innerWidth*.15,top:innerHeight*.3,right:innerWidth*.85,bottom:innerHeight*.3+34,width:innerWidth*.7,height:34};
   const go=()=>setTimeout(()=>{if(state==='select')save(lastSel)},1300);if(state==='select')go();else startSelect().then(go)}
 };let tapN=0,tapT=null,dragging=false,dragO=null,menuOpen=false;
@@ -444,7 +456,7 @@ function openMenu(){if(menuOpen)return;menuOpen=true;AY&&AY.touchAll(true);const
  setTimeout(()=>document.addEventListener('pointerdown',function f(e){if(!m.contains(e.target)){document.removeEventListener('pointerdown',f,true);closeMenu()}},true),50)}
 function closeMenu(){const m=document.getElementById('ymenu');if(m)m.remove();menuOpen=false;if(!open)AY&&AY.touchAll(false)}
 // 붙여넣기 목표: 폰에선 지금 글자를 쓰던 입력칸(안드로이드가 알려 줌), 없으면 화면 아래쪽
-function pasteRect(){if(!APP)return bar.getBoundingClientRect();const s=AY?AY.inputRect():'';if(s){const[a,b,c,d]=s.split(',').map(Number),k=devicePixelRatio;return{left:a/k,top:b/k,right:c/k,bottom:d/k,width:(c-a)/k,height:(d-b)/k,real:true}}
+function pasteRect(){if(!APP)return bar.getBoundingClientRect();const s=AY?AY.inputRect():'';if(s){const[a,b,c,d,cx]=s.split(',').map(Number),k=devicePixelRatio;return{left:a/k,top:b/k,right:c/k,bottom:d/k,width:(c-a)/k,height:(d-b)/k,cx:isFinite(cx)?cx/k:null,real:true}}
  return{left:innerWidth*.08,top:innerHeight*.86,right:innerWidth*.92,bottom:innerHeight*.86+44,width:innerWidth*.84,height:44,real:false}}
 setMode('demo');
 </script></body></html>

@@ -52,17 +52,6 @@ public final class MainActivity extends Activity {
         // 실행 버튼: 가장 크고 눈에 띄게
         run = button("", true, v -> onRun()); col.addView(run, big());
 
-        // 크기 조절
-        LinearLayout size = panel(col, "요미 크기");
-        sizeValue = text("", 14, false); size.addView(sizeValue);
-        SeekBar bar = new SeekBar(this); bar.setMax(100); bar.setProgress(Prefs.scale(this) - 50);
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s, int p, boolean user) { int v = p + 50; sizeValue.setText(v + "%"); if (user) { Prefs.scale(MainActivity.this, v); YomiService sv = YomiService.current; if (sv != null) sv.applyScale(); } }
-            public void onStartTrackingTouch(SeekBar s) {}
-            public void onStopTrackingTouch(SeekBar s) {}
-        });
-        sizeValue.setText(Prefs.scale(this) + "%"); size.addView(bar);
-
         // 사용법(짧게)
         LinearLayout how = panel(col, "사용법");
         how.addView(text("· 글자를 고르면 요미가 달빛으로 비춰요.\n· 그때 요미를 한 번 누르면 꽃으로 기억해요.\n· 요미를 두 번 누르면 꽃밭이 열리고, 꽃을 고르면 지금 쓰던 입력칸에 운석으로 글자를 넣어요.\n· 세 번 누르면 설정·끄기 메뉴가 나와요.\n· 길게 누른 채 끌면 볼을 잡아당기며 옮길 수 있어요.\n· 글자 선택 메뉴의 '요미에게 기억시키기'로도 기억시킬 수 있어요.", 14, false));

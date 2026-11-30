@@ -12,7 +12,7 @@ final class Prefs {
     static boolean on(Context c) { return p(c).getBoolean("on", true); }
     static void on(Context c, boolean v) { p(c).edit().putBoolean("on", v).apply(); }
     /** 요미 크기(%) 50~150 */
-    static int scale(Context c) { return p(c).getInt("scale", 100); }
+    static int scale(Context c) { return 70; } // 사용자 지시(2026-12-01): 크기 70% 고정
     static void scale(Context c, int v) { p(c).edit().putInt("scale", Math.max(50, Math.min(150, v))).apply(); }
     static JSONArray list(Context c) {
         try { return new JSONArray(p(c).getString("clips", "[]")); } catch (Exception e) { return new JSONArray(); }

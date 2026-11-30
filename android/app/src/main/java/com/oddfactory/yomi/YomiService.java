@@ -69,6 +69,7 @@ public final class YomiService extends AccessibilityService {
     @android.annotation.SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility"})
     void show() {
         if (web != null) return;
+        WebView.setWebContentsDebuggingEnabled(true); // 개발 중 폰에서 화면 상태 확인용(배포 전 끔)
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
         WebSettings s = web.getSettings();
@@ -184,9 +185,10 @@ public final class YomiService extends AccessibilityService {
             AccessibilityNodeInfo n = focusedInput();
             if (n == null) return "";
             Rect r = new Rect(); n.getBoundsInScreen(r);
-            return r.left + "," + r.top + "," + r.right + "," + r.bottom;
+            return r.left + "," + r.top + "," + r.right + "," + r.bottom + "," + Math.round(caretX(n, r));
         }
         /** 운석이 부서져 글자가 될 때: 입력칸에 글자를 넣는다(안 되면 클립보드에 복사). */
+        @JavascriptInterface public String debug() { return lastDebug; }
         @JavascriptInterface public void paste(String text) { main.post(() -> insert(text)); }
         /** 세 번 터치 메뉴: 설정 화면 열기 */
         @JavascriptInterface public void openSettings() { main.post(() -> { android.content.Intent i = new android.content.Intent(YomiService.this, MainActivity.class); i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }); }
@@ -201,6 +203,11 @@ public final class YomiService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (web == null) return;
         int type = e.getEventType();
+        // 안드로이드 기본 글자 메뉴의 '복사'·'잘라내기'를 누르면 방금 고른 글을 요미가 꽃으로 기억(저장 동작)
+        if (type == AccessibilityEvent.TYPE_VIEW_CLICKED && lastSelText != null && !getPackageName().contentEquals(e.getPackageName() == null ? "" : e.getPackageName())) {
+            String label = (e.getText().isEmpty() ? "" : String.valueOf(e.getText().get(0))) + (e.getContentDescription() == null ? "" : e.getContentDescription());
+            if (label.contains("복사") || label.contains("잘라내기") || label.equalsIgnoreCase("copy") || label.equalsIgnoreCase("cut")) { String keep = lastSelText; lastSelText = null; remember(keep); return; }
+        }
         if (type == AccessibilityEvent.TYPE_VIEW_FOCUSED || type == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             AccessibilityNodeInfo s = e.getSource();
             if (s != null && s.isEditable()) lastInput = s;
@@ -215,7 +222,7 @@ public final class YomiService extends AccessibilityService {
             if (text.isEmpty()) return;
             Rect r = selectionRect(node, from, to);
             float k = getResources().getDisplayMetrics().density;
-            selecting = true;
+            selecting = true; lastSelText = text;
             js("Yomi.sel(" + q(text) + "," + r.left / k + "," + r.top / k + "," + r.right / k + "," + r.bottom / k + ")");
         } else if (selecting) {
             selecting = false;
@@ -223,28 +230,58 @@ public final class YomiService extends AccessibilityService {
         }
     }
 
-    /** 고른 글자들의 화면 위치. 글자별 위치를 못 얻으면 그 칸 전체. */
+    String lastDebug = "", lastSelText;
+    /** 고른 글자들의 화면 위치. 글자별 위치를 앱이 알려 주면 그대로, 아니면 입력칸 글자 크기로 앞 글자 폭을 재서 계산(칸 전체로 가지 않게). */
     Rect selectionRect(AccessibilityNodeInfo node, int from, int to) {
         Rect out = new Rect();
         if (node == null) { out.set(200, 600, 900, 660); return out; }
-        node.getBoundsInScreen(out);
-        try {
-            int len = Math.min(to - from, 120);
-            Bundle args = new Bundle();
-            args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, from);
-            args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, len);
-            if (node.refreshWithExtraData(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args)) {
-                Parcelable[] rects = node.getExtras().getParcelableArray(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
-                if (rects != null) {
-                    RectF u = null;
-                    for (Parcelable p : rects) if (p instanceof RectF) { RectF f = (RectF) p; if (u == null) u = new RectF(f); else u.union(f); }
-                    if (u != null && u.width() > 1) out.set((int) u.left, (int) u.top, (int) u.right, (int) u.bottom);
-                }
-            }
-        } catch (RuntimeException ignored) {}
+        Rect box = new Rect(); node.getBoundsInScreen(box);
+        RectF u = charRects(node, from, Math.min(to - from, 120));
+        if (u != null) { out.set((int) u.left, (int) u.top, (int) u.right, (int) u.bottom); lastDebug = "char"; return out; }
+        // 추정: 입력칸 안 글자 기준선(세로 가운데), 가로는 글자 폭으로
+        CharSequence all = node.getText();
+        float[] xs = estimateX(node, box, all, from, to);
+        int h = Math.round(box.height() * .42f);
+        out.set(Math.round(xs[0]), box.centerY() - h / 2, Math.round(xs[1]), box.centerY() + h / 2);
+        lastDebug = "estimate";
         return out;
     }
 
+    RectF charRects(AccessibilityNodeInfo node, int from, int len) {
+        if (len <= 0) return null;
+        try {
+            Bundle args = new Bundle();
+            args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, from);
+            args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, len);
+            if (!node.refreshWithExtraData(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args)) return null;
+            Parcelable[] rects = node.getExtras().getParcelableArray(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
+            if (rects == null) return null;
+            RectF u = null;
+            for (Parcelable p : rects) if (p instanceof RectF) { RectF f = (RectF) p; if (f.width() <= 0) continue; if (u == null) u = new RectF(f); else u.union(f); }
+            return u != null && u.width() > 1 ? u : null;
+        } catch (RuntimeException e) { return null; }
+    }
+
+    /** 입력칸 글자 크기(약 16sp)로 앞부분 글자 폭을 재서 from~to의 가로 위치를 추정. */
+    float[] estimateX(AccessibilityNodeInfo node, Rect box, CharSequence all, int from, int to) {
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setTextSize(Math.min(box.height() * .42f, 17 * getResources().getDisplayMetrics().scaledDensity));
+        float pad = 16 * getResources().getDisplayMetrics().density;
+        String s = all == null ? "" : all.toString();
+        float a = box.left + pad + paint.measureText(s, 0, Math.max(0, Math.min(from, s.length())));
+        float b = box.left + pad + paint.measureText(s, 0, Math.max(0, Math.min(to, s.length())));
+        return new float[]{Math.min(a, box.right - 10), Math.max(Math.min(b, box.right), Math.min(a, box.right - 10) + 10)};
+    }
+
+    /** 붙여 넣을 글자가 들어갈 자리(커서)의 가로 위치(px). */
+    float caretX(AccessibilityNodeInfo n, Rect box) {
+        CharSequence t = n.isShowingHintText() ? null : n.getText();
+        int c = n.getTextSelectionEnd(); if (t == null || t.length() == 0) return box.left + 16 * getResources().getDisplayMetrics().density;
+        if (c < 0 || c > t.length()) c = t.length();
+        RectF r = c > 0 ? charRects(n, c - 1, 1) : null;
+        if (r != null) return r.right + 2;
+        return estimateX(n, box, t, c, c)[0];
+    }
     AccessibilityNodeInfo focusedInput() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         AccessibilityNodeInfo f = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
