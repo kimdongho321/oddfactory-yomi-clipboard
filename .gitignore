@@ -1,0 +1,25 @@
+# 필요한 것만 허용(전역 규칙): 구동에 필요한 웹 미리보기·스크립트·기획서만 올림
+# 레퍼런스·후보·생성 중간물·백업·로그·영상은 올리지 않음
+*
+!.gitignore
+!기획서.md
+!art/
+!art/yomi/
+!art/yomi/anim/
+!art/yomi/anim/*.py
+!art/yomi/anim/web/
+!art/yomi/anim/web/index.html
+!art/yomi/anim/web/frames.js
+!art/yomi/anim/web/flower.png
+!art/yomi/anim/web/flower_open.png
+!art/yomi/anim/web/frames/
+!art/yomi/anim/web/frames/*.png
+!android/
+!android/**
+android/**/build/
+android/.gradle/
+android/local.properties
+android/**/*.jks
+android/**/*.keystore
+*.bak*
+*.log

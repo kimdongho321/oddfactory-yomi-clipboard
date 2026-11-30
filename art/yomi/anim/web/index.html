@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>요미 클립보드 미리보기</title>
+<style>
+:root{--bg:#15132a;--panel:#221f3d;--ink:#ece8ff;--line:#3d3868;--accent:#9d86f5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Malgun Gothic",sans-serif}
+header{padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
+header b{margin-right:8px}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 14px;cursor:pointer}
+button.on{background:var(--accent);border-color:var(--accent);color:#14102a}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+main>*{min-width:0}
+#stage{position:relative;aspect-ratio:4/5;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#2b2748;user-select:none}
+#yomi{position:absolute;bottom:10%;width:46%;image-rendering:pixelated;-webkit-user-drag:none;cursor:pointer;z-index:3}
+#yomi.wide{width:69%;margin-left:-11.5%}/* 넘어지기(pf_) 장면은 1.5배 넓은 칸: 같은 배율·같은 가운데로 표시 */
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#gfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#beam{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}/* 달빛 비추기: 화면 전체 위(실제 앱의 오버레이처럼) 지팡이 끝 → 선택한 글자 */
+#flowers{position:absolute;inset:0;pointer-events:none}/* z-index를 주면 그 안에 갇혀 front 꽃도 요미 뒤로 감 → 꽃마다 z-index */
+.fl{position:absolute;z-index:2;transform-origin:50% 100%;image-rendering:pixelated;pointer-events:none;transition:transform .35s cubic-bezier(.2,1.5,.4,1),opacity .35s}
+.fl.front{z-index:4}
+.fl img{display:block;width:100%}
+.fl.glow img{filter:drop-shadow(0 0 6px #e4f1ff) drop-shadow(0 0 14px #9cc8ff)}
+.fl.clip{pointer-events:auto;cursor:pointer}
+.fl span{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);white-space:nowrap;max-width:12em;overflow:hidden;text-overflow:ellipsis;font-size:12px;background:#000a;padding:1px 6px;border-radius:6px}
+#bar{position:absolute;left:4%;right:4%;bottom:2.5%;height:6.5%;border-radius:999px;background:#f4f2ff;color:#221f3d;display:flex;align-items:center;padding:0 14px;font-size:14px;overflow:hidden;white-space:nowrap;z-index:1}
+#bar:empty::before{content:"입력칸";opacity:.4}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card h3{margin:0 0 8px;font-size:15px}
+#src{background:#fff;color:#221f3d;border-radius:10px;padding:12px;line-height:1.7}
+#clips{display:flex;flex-direction:column;gap:6px}
+#clips button{text-align:left}
+#info{font-size:13px;opacity:.85;margin-top:8px;word-break:break-all}
+#strip{display:flex;gap:4px;overflow:auto;margin-top:10px}
+#strip img{height:72px;image-rendering:pixelated;background:#3a3566;border-radius:6px;border:2px solid #0000}
+#strip img.cur{border-color:var(--accent)}
+label{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+ol{margin:0;padding-left:20px;font-size:13px}
+</style></head><body>
+<header><b>요미 클립보드</b>
+ <button data-m="demo" class="on">전체 흐름</button>
+ <button data-m="enter">등장</button><button data-m="doze">졸기</button><button data-m="moon">달빛 비추기</button><button data-m="save">저장(꽃 피우기)</button><button data-m="paste">붙여넣기(운석)</button>
+ <button data-m="sway">꽃밭 대기</button><button data-m="run">달리기</button><button data-m="plant">심기(넘어짐)</button>
+ <label title="제미나이로 그린 프레임(따로 보관)을 지피티 프레임 대신 씁니다"><input id="gemOn" type="checkbox"> 제미나이 프레임 쓰기</label>
+ <label>속도 <input id="spd" type="range" min="50" max="260" value="110"> <span id="spdv"></span></label>
+</header>
+<main>
+ <div><div id="stage"><canvas id="gfx"></canvas><div id="flowers"></div><img id="yomi" alt="요미"><div id="bar"></div><canvas id="fx"></canvas></div>
+  <div id="ctl" style="display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap">
+   <button id="prev" title="이전 프레임 (←)">◀ 이전</button><button id="pp" title="재생/멈춤 (스페이스)">⏸ 멈춤</button><button id="next" title="다음 프레임 (→)">다음 ▶</button>
+   <span id="fno" style="font-size:13px;opacity:.9"></span></div>
+  <div id="strip"></div><div id="info"></div></div>
+ <div style="display:grid;gap:16px;align-content:start">
+  <div class="card"><h3>해 보기</h3><ol>
+   <li>아래 글을 끌어서 선택하면 요미가 지팡이를 들어 달빛으로 그 글을 비추고 발밑에 꽃이 솟아요.</li>
+   <li>선택한 채로 요미를 <b>한 번</b> 누르면 글자를 빛 조각으로 지팡이 끝에 모아 달바라기 꽃으로 피워서 달 고리에 저장해요.</li>
+   <li>요미를 <b>두 번</b> 누르면 클립보드(꽃밭)가 열려요. 꽃이나 아래 목록을 누르면 요미가 지팡이를 휘둘러 보라색 운석을 입력칸에 떨구고, 부서진 별빛이 글자가 돼요.</li>
+   <li>가만히 두면 앉아서 졸아요.</li></ol></div>
+  <div class="card"><h3>선택할 글</h3>
+   <div id="src">달이 밝은 밤에는 꽃밭이 더 환해져요. 오늘 본 것 중에 기억하고 싶은 문장을 골라 주세요. 요미가 달바라기 꽃으로 피워서 대신 기억해 드릴게요.</div></div>
+  <div class="card"><h3>클립보드(저장된 꽃)</h3><div id="clips"><span style="font-size:13px;opacity:.7">아직 없어요</span></div></div>
+  <div class="card" id="note" style="font-size:13px"></div>
+ </div>
+</main>
+<script src="frames.js"></script>
+<script>
+const $=s=>document.querySelector(s),yomi=$('#yomi'),stage=$('#stage'),fx=$('#fx'),g=fx.getContext('2d'),FL=$('#flowers'),bar=$('#bar'),info=$('#info'),strip=$('#strip'),spd=$('#spd');
+let useGem=false;try{useGem=localStorage.getItem('yomiGem')==='1'}catch(e){}
+const gem=n=>useGem&&typeof GEM!=='undefined'&&GEM.includes(n);
+const has=n=>HAVE.includes(n)||gem(n),seq=k=>(SEQ[k]||[]).filter(has),url=n=>gem(n)?`frames_gemini/${n}.png`:`frames/${n}.png`,T=ms=>ms*(+spd.value)/110,wait=ms=>new Promise(r=>setTimeout(r,T(ms)));
+HAVE.forEach(n=>{new Image().src=url(n)});
+const total=Object.values(SEQ).flat().filter((v,i,a)=>a.indexOf(v)===i).length;
+$('#note').innerHTML=`그려진 프레임 ${HAVE.length} / ${total}장. 없는 프레임은 건너뜁니다. 배경은 없습니다(홈 화면 위에 요미만 뜨는 기준). 아래 입력칸은 시연용입니다.`;
+// ---------- 프레임 재생 ----------
+let token=0,loopTimer=null;
+function show(n){yomi.src=url(n);yomi.classList.toggle('wide',/^p[fkqremn]_|^pl\d$/.test(n));[...strip.children].forEach(i=>i.classList.toggle('cur',i.dataset.n===n))}
+function fillStrip(list){strip.innerHTML='';list.forEach((n,k)=>{const i=new Image();i.src=url(n);i.dataset.n=n;i.title=`${k+1}. ${n}`;if(gem(n))i.style.borderBottom='3px solid #ffe28a';i.onclick=()=>{if(!paused)togglePause();showAt(k)};strip.append(i)});info.textContent=`${list.length}장: ${list.join(' → ')}`}
+// ---------- 재생/멈춤, 프레임별 보기 ----------
+let paused=false;
+function curIdx(){return[...strip.children].findIndex(i=>i.classList.contains('cur'))}
+function showAt(k){const L=strip.children.length;if(!L)return;k=(k+L)%L;show(strip.children[k].dataset.n);strip.children[k].scrollIntoView({block:'nearest',inline:'nearest'});$('#fno').textContent=`${k+1} / ${L} · ${strip.children[k].dataset.n}`}
+function togglePause(){paused=!paused;$('#pp').textContent=paused?'▶ 재생':'⏸ 멈춤';$('#pp').classList.toggle('on',paused);
+ yomi.getAnimations().concat([...FL.querySelectorAll('.fl')].flatMap(e=>e.getAnimations())).forEach(a=>paused?a.pause():a.play());
+ if(paused)showAt(Math.max(0,curIdx()));else $('#fno').textContent=''}
+function stepFrame(d){if(!paused)togglePause();showAt(Math.max(0,curIdx())+d)}
+function cancel(){token++;clearTimeout(loopTimer);loopTimer=null}
+// 한 번 재생: onframe(name,i) 호출, 끝나면 resolve
+function once(list,ms=110,onframe){const my=++token;clearTimeout(loopTimer);fillStrip(list);return new Promise(res=>{let i=0;(function step(){if(my!==token)return;if(paused){loopTimer=setTimeout(step,50);return}if(i>=list.length){res();return}show(list[i]);onframe&&onframe(list[i],i);i++;loopTimer=setTimeout(step,T(typeof ms==='function'?ms(list[i-1]):ms))})()})}
+function loop(list,ms=110,onframe){const my=++token;clearTimeout(loopTimer);fillStrip(list);let i=0;(function step(){if(my!==token)return;if(paused){loopTimer=setTimeout(step,50);return}const n=typeof list==='function'?list():list[i%list.length];show(n);onframe&&onframe(n,i);i++;loopTimer=setTimeout(step,T(ms))})()}
+// ---------- 좌표 ----------
+function size(){fx.width=stage.clientWidth;fx.height=stage.clientHeight}addEventListener('resize',size);size();
+const W=()=>stage.clientWidth,H=()=>stage.clientHeight,ground=()=>H()*0.90;
+let homeLeft=.50;yomi.style.left=homeLeft*100+'%';
+function yb(){const s=stage.getBoundingClientRect(),r=yomi.getBoundingClientRect();return{x:r.left-s.left,y:r.top-s.top,w:r.width,h:r.height}}
+function yp(fx_,fy_){const b=yb();return[b.x+b.w*fx_,b.y+b.h*fy_]}
+// ---------- 입자 ----------
+let parts=[];
+function tick(){g.clearRect(0,0,fx.width,fx.height);parts=parts.filter(p=>p.life>0);for(const p of parts){p.life--;p.x+=p.vx;p.y+=p.vy;p.vy+=p.g||0;g.globalAlpha=Math.max(0,p.life/p.max);g.fillStyle=p.c;g.fillRect(Math.round(p.x/4)*4,Math.round(p.y/4)*4,p.s,p.s)}drawGusts();g.globalAlpha=1;requestAnimationFrame(tick)}
+function burst(x,y,n,cols,sp=4,gr=.1){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=Math.random()*sp+.6;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,g:gr,life:22+Math.random()*20,max:42,s:4+4*(Math.random()*2|0),c:cols[i%cols.length]})}}
+const SPARK=['#fff','#e4f1ff','#bfe0ff','#9cc8ff'],MOON=['#fff','#fff4c8','#ffe28a','#e9dcff'];
+// ---------- 꽃 ----------
+let FLR=.5;{const im=new Image();im.onload=()=>{FLR=im.naturalWidth/im.naturalHeight};im.src='flower.png'}
+function flower(x,h,{glow=false,front=false,label='',clip=null,img='flower.png',lift=0}={}){const d=document.createElement('div');d.className='fl'+(glow?' glow':'')+(front?' front':'')+(clip?' clip':'');const w=h*FLR;d.style.left=(x-w/2)+'px';d.style.width=w+'px';d.style.top=(ground()-lift-h)+'px';d.innerHTML=`<img src="${img}">`+(label?'<span></span>':'');if(label)d.querySelector('span').textContent=label;d.style.transform='scale(.2,0)';FL.append(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.style.transform='scale(1)'));burst(x,ground()-4,6,['#e9dcff','#bfe0ff'],1.6,.05);if(clip)d.onclick=e=>{e.stopPropagation();pickClip(clip)};return d}
+function sink(d){d.style.transform='scale(.3,0)';d.style.opacity='0';setTimeout(()=>d.remove(),400)}
+function clearFlowers(){[...FL.children].forEach(sink)}
+// ---------- 상태 ----------
+let state='idle',idleTimer=null,lastSel='',sprouts=[],sproutTimer=null,clips=[],open=false,busy=false;
+function setIdleTimer(){clearTimeout(idleTimer);idleTimer=setTimeout(function chk(){if(paused){idleTimer=setTimeout(chk,300);return}if(state==='idle'&&!busy)goDoze()},T(4500))}
+function standIdle(){state='idle';show('idle_k0');fillStrip(['idle_k0']);setIdleTimer()}
+async function goDoze(){busy=true;state='sitting';await once(seq('sit'),130);state='doze';busy=false;loop(seq('doze'),()=>0,null);dozeLoop()}
+function dozeLoop(v){const d=seq('doze'+(v||''));const ms=n=>/_k1$/.test(n)?520:/_k3$/.test(n)?380:/_m31$/.test(n)?90:240;once(d,ms).then(()=>{if(state==='doze')dozeLoop(v)})}
+async function wake(){if(state!=='doze'&&state!=='sitting')return;cancel();state='waking';await once(seq('sit').slice().reverse(),100)}
+// ---------- 등장 ----------
+async function enter(){busy=true;cancel();const e=seq('enter'),land=Math.max(1,e.indexOf('enter_k3')),slow=1800/land;
+ yomi.animate([{transform:'translateY(-120%)'},{transform:'translateY(0)'}],{duration:T(1800),easing:'cubic-bezier(.25,.1,.35,1)'});
+ burst(...yp(.45,.1),24,MOON,2.5,.04);
+ await once(e,n=>e.indexOf(n)<land?slow:110,n=>{if(n==='enter_k3')burst(...yp(.4,.97),12,['#e9dcff','#c3a6ff'],2,.05)});busy=false;standIdle()}
+
+// ---------- 달빛 이펙트(도트): 바닥 달빛 영역 + 십자 별가루 ----------
+const gfx=$('#gfx'),gg=gfx.getContext('2d');let moonA=0,moonOn=false,stars=[];
+function moonArea(on){moonOn=on}
+function addStar(x,y,big){stars.push({x,y,vx:(Math.random()-.5)*.6,vy:.5+Math.random()*1.2,life:46+Math.random()*30,max:76,s:big?4:(Math.random()<.5?3:2),tw:Math.random()*6})}
+function pstar(c,x,y,n,a){// 4방향으로 뻗은 도트 별(가운데 밝고 끝은 연보라)
+ const P=4;x=Math.round(x/P)*P;y=Math.round(y/P)*P;c.globalAlpha=a;c.fillStyle='#ffffff';c.fillRect(x-P/2,y-P/2,P,P);
+ for(let i=1;i<=n;i++){c.fillStyle=i<n?'#f4eeff':'#c9b6ff';c.fillRect(x-P/2,y-P/2-i*P,P,P);c.fillRect(x-P/2,y-P/2+i*P,P,P);c.fillRect(x-P/2-i*P,y-P/2,P,P);c.fillRect(x-P/2+i*P,y-P/2,P,P)}
+ if(n>=2){c.fillStyle='#dccfff';c.globalAlpha=a*.7;[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([dx,dy])=>c.fillRect(x-P/2+dx*P,y-P/2+dy*P,P,P))}}
+function moonTick(){const W=gfx.width=stage.clientWidth,H=gfx.height=stage.clientHeight;gg.clearRect(0,0,W,H);
+ moonA+=((moonOn?1:0)-moonA)*.06;
+ if(moonA>.02){const b=yb(),cx=b.x+b.w*.5,cy=b.y+b.h*.95,rx=b.w*.66,ry=b.w*.15,t=performance.now()/1000;
+  // 바닥 달빛(사용자 지시 2026-11-30: 도트 말고 참고 사진처럼 부드럽게 빛나는 보라 원): 은은한 원 + 빛나는 테두리 + 돌아가는 빛 줄
+  gg.save();gg.globalCompositeOperation='lighter';gg.translate(cx,cy);gg.scale(1,ry/rx);gg.globalAlpha=moonA;
+  let gr=gg.createRadialGradient(0,0,0,0,0,rx);gr.addColorStop(0,'rgba(200,175,255,.38)');gr.addColorStop(.55,'rgba(150,110,255,.22)');gr.addColorStop(.85,'rgba(170,130,255,.30)');gr.addColorStop(1,'rgba(120,80,255,0)');
+  gg.fillStyle=gr;gg.beginPath();gg.arc(0,0,rx,0,6.2832);gg.fill();gg.lineCap='round';
+  for(const[rr,w,sp,al,len]of[[.9,7,.5,.55,4.6],[.68,4,-.8,.45,3.2],[.46,3,1.2,.35,2.4]]){const s0=t*sp;
+   gg.filter='blur(5px)';gg.strokeStyle=`rgba(190,160,255,${al})`;gg.lineWidth=w*3;gg.beginPath();gg.arc(0,0,rx*rr,s0,s0+len);gg.stroke();
+   gg.filter='none';gg.strokeStyle=`rgba(245,238,255,${al+.2})`;gg.lineWidth=w*.6;gg.beginPath();gg.arc(0,0,rx*rr,s0,s0+len);gg.stroke()}
+  gg.restore()}
+ stars=stars.filter(q=>q.life>0);for(const q of stars){if(!paused){q.life--;q.x+=q.vx;q.y+=q.vy;q.tw+=.25}
+  const f=q.life/q.max,n=q.s+(Math.sin(q.tw)>.6?1:0);pstar(g===null?gg:gg,q.x,q.y,n,Math.min(1,f*1.6))}
+ gg.globalAlpha=1;requestAnimationFrame(moonTick)}
+moonTick();
+// 선택 중: 지팡이 끝 근처에서 별가루가 떨어진다(지팡이 장면이 들어오면 끝 위치를 장면별로 맞춤)
+setInterval(()=>{if(state!=='select'||paused||beamOn)return;const[x,y]=yp(.16+Math.random()*.08,.3+Math.random()*.1);addStar(x,y,Math.random()<.3);if(Math.random()<.5){const[x2,y2]=yp(.05+Math.random()*.9,.55+Math.random()*.35);addStar(x2,y2,false)}},70);
+// ---------- 달빛 비추기(글 선택 중, 사용자 선택 2026-11-30): 지팡이 끝에서 선택한 글자로 도트 달빛 줄기 ----------
+// 부드러운 반짝이: 네 갈래 빛 + 빛무리(참고 사진 느낌)
+function sparkle(c,x,y,s,a){s=Math.max(.05,s||0);a=Math.max(0,Math.min(1,a||0));if(!isFinite(x+y))return;c.save();c.globalCompositeOperation='lighter';c.globalAlpha=a;let g2=c.createRadialGradient(x,y,0,x,y,s*1.6);g2.addColorStop(0,'rgba(255,255,255,.9)');g2.addColorStop(1,'rgba(190,160,255,0)');c.fillStyle=g2;c.beginPath();c.arc(x,y,s*1.6,0,6.2832);c.fill();c.fillStyle='#fff';c.beginPath();c.moveTo(x,y-s*1.8);c.quadraticCurveTo(x,y,x+s*1.8,y);c.quadraticCurveTo(x,y,x,y+s*1.8);c.quadraticCurveTo(x,y,x-s*1.8,y);c.quadraticCurveTo(x,y,x,y-s*1.8);c.fill();c.restore()}
+const beam=document.createElement('canvas');beam.id='beam';document.body.append(beam);const bc=beam.getContext('2d');
+const TIP={lm_2:[.234,.234],lm_3:[.236,.234],sv_1:[.29,.403],sv_2:[.195,.64],sv_3:[.804,.403],sv_4:[.37,.2],sm_m01:[.235,.25],sm_m12:[.2,.45],sm_m23a:[.22,.28],sm_m23b:[.65,.28],sm_m24:[.2,.35],sw0:[.275,.181],sw_1:[.22,.184],sw_2:[.269,.175],sw_3:[.31,.175],sw_4:[.349,.176],sw_5:[.306,.192],sw_6:[.232,.21]};// 장면별 지팡이 끝 위치(요미 칸 비율)
+let beamOn=false,beamA=0,lastTip=null,lastRc=null,motes=[];
+function selRect(){const s=getSelection();if(!s||!s.rangeCount||s.isCollapsed)return null;const r=s.getRangeAt(0).getBoundingClientRect();return r.width>2?r:null}
+function tipPt(){const n=((yomi.src||'').split('/').pop()||'').replace('.png','');const t=TIP[n];if(!t)return null;const r=yomi.getBoundingClientRect();return[r.left+r.width*t[0],r.top+r.height*t[1]]}
+function beamTick(){const W=beam.width=innerWidth,H=beam.height=innerHeight;bc.clearRect(0,0,W,H);
+ const tip=tipPt(),rc=selRect();if(beamOn&&tip&&rc){lastTip=tip;lastRc={l:rc.left,r:rc.right,t:rc.top,b:rc.bottom}}
+ beamA+=(((beamOn&&tip&&rc)?1:0)-beamA)*(beamOn?.1:.18);
+ if(beamA>.02&&lastTip&&lastRc){const P=4,[tx,ty]=lastTip,R=lastRc,pad=6,l=R.l-pad,r=R.r+pad,t=R.t-pad,b=R.b+pad,tw=6,now=performance.now()/1000;
+  // 달빛 줄기(사용자 지시: 도트 말고 부드럽게 빛나게): 지팡이 끝(좁게) → 글자 상자(넓게), 퍼진 빛 + 밝은 가운데 줄기
+  const below=(t+b)/2>ty,ey=below?t:b,cx=(l+r)/2,ang=Math.atan2(ey-ty,cx-tx),nx=-Math.sin(ang),ny=Math.cos(ang);
+  const cone=(w0,w1)=>{const hw=(r-l)/2*w1;bc.beginPath();bc.moveTo(tx+nx*w0,ty+ny*w0);bc.lineTo(tx-nx*w0,ty-ny*w0);bc.lineTo(cx-hw,ey);bc.lineTo(cx+hw,ey);bc.closePath()};
+  bc.save();bc.globalCompositeOperation='lighter';const pulse=.85+.15*Math.sin(now*2.4);
+  let lg=bc.createLinearGradient(tx,ty,cx,ey);lg.addColorStop(0,'rgba(210,190,255,.55)');lg.addColorStop(.5,'rgba(170,140,255,.22)');lg.addColorStop(1,'rgba(200,180,255,.38)');
+  bc.filter='blur(10px)';bc.globalAlpha=beamA*pulse;bc.fillStyle=lg;cone(14,1.15);bc.fill();
+  let cg=bc.createLinearGradient(tx,ty,cx,ey);cg.addColorStop(0,'rgba(255,250,235,.85)');cg.addColorStop(1,'rgba(255,246,225,.35)');
+  bc.filter='blur(3px)';bc.fillStyle=cg;cone(4,.55);bc.fill();bc.filter='none';
+  // 글자 위: 부드러운 빛 상자
+  bc.shadowColor='rgba(200,180,255,.9)';bc.shadowBlur=18;bc.fillStyle='rgba(235,225,255,.18)';bc.globalAlpha=beamA*pulse;bc.beginPath();bc.roundRect(l,t,r-l,b-t,8);bc.fill();
+  bc.shadowBlur=0;bc.strokeStyle='rgba(255,246,225,.7)';bc.lineWidth=1.5;bc.stroke();
+  // 지팡이 끝 빛무리
+  let tg=bc.createRadialGradient(tx,ty,0,tx,ty,34);tg.addColorStop(0,'rgba(255,250,235,.95)');tg.addColorStop(.35,'rgba(210,190,255,.5)');tg.addColorStop(1,'rgba(160,120,255,0)');
+  bc.globalAlpha=beamA*pulse;bc.fillStyle=tg;bc.beginPath();bc.arc(tx,ty,34,0,6.2832);bc.fill();bc.restore();
+  sparkle(bc,tx,ty,10+4*Math.sin(now*6),beamA);
+  if(!paused&&beamOn&&Math.random()<.35){const k=Math.random(),w=((r-l)/2*k+4)*(Math.random()*2-1);motes.push({x:tx+(cx-tx)*k+w*.7,y:ty+(ey-ty)*k,vy:.25+Math.random()*.4,life:40+Math.random()*30,max:70,tw:Math.random()*6,s:3+Math.random()*4})}} motes=motes.filter(m=>m.life>0);for(const m of motes){if(!paused){m.life--;m.y+=m.vy;m.tw+=.3}sparkle(bc,m.x,m.y,m.s*(.7+.3*Math.sin(m.tw)),Math.min(1,m.life/m.max*1.5)*beamA)}
+ bc.globalAlpha=1;requestAnimationFrame(beamTick)}
+beamTick();
+async function moonUp(){beamOn=true;await once(seq('moonUp'),120);if(state!=='select')return;loop(seq('moonHold'),620)}
+// ---------- 글 선택 중: 꽃 쑥쑥 + 지팡이 들어 달빛 비추기 ----------
+async function startSelect(){if(busy||open||state==='select')return;clearTimeout(idleTimer);await wake();state='select';moonArea(true);
+ if(seq('moonHold').length){await moonUp()}else{await once(seq('twirl'),95);if(state!=='select')return;loop(seq('sprinkle'),140)}
+ clearInterval(sproutTimer);sprouts=[];addSprout();sproutTimer=setInterval(addSprout,T(520))}
+function addSprout(){if(state!=='select')return;const b=yb(),max=9;if(sprouts.length>=max)return;
+ // 첫 송이는 요미 앞(빛나는 꽃), 나머지는 요미 둘레 일정 범위 안
+ const i=sprouts.length,lo=b.x+b.w*.02,hi=b.x+b.w*1.0;let x;
+ if(i===0)x=b.x+b.w*.22;else{for(let t=0;t<20;t++){x=lo+Math.random()*(hi-lo);if(sprouts.every(s=>Math.abs(s.x-x)>b.w*.09))break}}
+ const h=i===0?b.h*.36:b.h*(.2+Math.random()*.1);const d=flower(x,h,{glow:i===0,front:i===0||Math.random()<.5});sprouts.push({x,d,h})}
+function endSelect(){if(state!=='select')return;moonArea(false);beamOn=false;clearInterval(sproutTimer);state='idle';sprouts.forEach(s=>sink(s.d));sprouts=[];cancel();standIdle()}
+// ---------- 한 번 터치(새, 사용자 결정 2026-11-30): 글자를 빛 조각으로 지팡이 끝에 모아 → 지팡이 빙글 → 달바라기 꽃으로 피워 달고리에 저장 ----------
+let gathers=[];// 화면 전체 캔버스(beam)에 그리는 빛 조각
+function stagePt(vx,vy){const s=stage.getBoundingClientRect();return[vx-s.left,vy-s.top]}
+async function saveBloom(text){clearInterval(sproutTimer);busy=true;state='save';moonArea(false);
+ const rc=lastRc;beamOn=false;sprouts.forEach(s=>sink(s.d));sprouts=[];getSelection().removeAllRanges();
+ const SW=seq('saveSwirl').length?seq('saveSwirl'):seq('saveBloom');const MSV={sw0:600,sw_1:40,sw_2:40,sw_3:40,sw_4:40,sw_5:40,sw_6:40,sm_m01:90,sv_1:900,sv_2:80,sv_3:80,sm_m12:80,sm_m23a:75,sm_m23b:75,sm_m24:90,sv_4:700};let tip=null;
+ let swirlI=0,trail=[];
+ await once(SW,n=>MSV[n]||110,(n,i)=>{tip=tipPt()||tip;if(SW[0]==='sw0'&&i>0&&tip){trail.push(tip.slice());if(trail.length>7)trail.shift();gathers.push({trailPts:trail.slice(),t:0,sp:.06})}
+  if((n==='sv_1'||(n==='sw0'&&i===0))&&rc&&tip){// 글자 자리에서 빛 조각이 흩어져 지팡이 끝으로 빨려 들어감
+   for(let i=0;i<70;i++){const x=rc.l+Math.random()*(rc.r-rc.l),y=rc.t+Math.random()*(rc.b-rc.t);gathers.push({x0:x,y0:y,cx:x+(Math.random()-.5)*160,cy:Math.min(y,tip[1])-60-Math.random()*120,t:-Math.random()*.5,sp:.016+Math.random()*.01,s:2+Math.random()*3})}}
+  if(n==='sv_2'&&tip&&!gathers.some(q=>q.orbit)){for(let i=0;i<18;i++)gathers.push({orbit:true,a:i/18*6.283,r:26+Math.random()*10,t:0,sp:.03,s:2+Math.random()*2})}});
+ // 지팡이 끝에서 번쩍 → 꽃봉오리 → 활짝(휘두르기 끝나자마자, 공백 없이)
+ if(SW[0]==='sw0')show('sw0');tip=tipPt()||tip;const sp=tip?stagePt(...tip):yp(.25,.2),bh=yb().h;
+ for(let i=0;i<3;i++)gathers.push({flash:true,x:tip?tip[0]:0,y:tip?tip[1]:0,t:0,sp:.05,s:40+i*20});
+ const d=document.createElement('div');d.className='fl glow front';const w=bh*.34*FLR;d.style.width=w+'px';d.style.left=(sp[0]-w/2)+'px';d.style.top=(sp[1]-bh*.17)+'px';d.style.transition='none';d.innerHTML='<img src="flower.png">';FL.append(d);
+ await d.animate([{transform:'scale(.05)',opacity:0},{transform:'scale(.45)',opacity:1}],{duration:T(240),easing:'cubic-bezier(.2,1.6,.4,1)',fill:'forwards'}).finished;
+ if(EXTRA.includes('flower_open.png'))d.querySelector('img').src='flower_open.png';
+ await d.animate([{transform:'scale(.45)'},{transform:'scale(.7)'}],{duration:T(200),easing:'cubic-bezier(.2,1.8,.4,1)',fill:'forwards'}).finished;
+ d.style.transform='scale(.7)';d.getAnimations().forEach(a=>a.cancel());await wait(120);
+ flyToRing(d,text,850);await wait(950);busy=false;standIdle()}
+function gatherTick(){try{gatherDraw()}catch(e){console.warn(e)}requestAnimationFrame(gatherTick)}
+function gatherDraw(){if(gathers.length){const tip=tipPt();
+ gathers=gathers.filter(q=>q.land?!(q.g&&q.g.fade>=1):q.t<1);for(const q of gathers){if(!paused)q.t+=q.sp;const k=Math.min(1,Math.max(0,q.t));if(q.t<0)continue;
+  if(q.trailPts){const pts=q.trailPts;bc.save();bc.globalCompositeOperation='lighter';bc.lineCap='round';bc.lineJoin='round';for(const[w,c]of[[16,'rgba(190,160,255,'+(.35*(1-k))+')'],[5,'rgba(255,248,230,'+(.8*(1-k))+')']]){bc.filter=w>10?'blur(4px)':'none';bc.strokeStyle=c;bc.lineWidth=w;bc.beginPath();pts.forEach((p,j)=>j?bc.lineTo(p[0],p[1]):bc.moveTo(p[0],p[1]));bc.stroke()}bc.filter='none';bc.restore();continue}
+  if(q.ring){bc.save();bc.globalCompositeOperation='lighter';bc.translate(q.x,q.y);bc.scale(1,.32);bc.lineCap='round';const R=40+k*170,al=1-k;
+   for(let j=0;j<3;j++){const s0=k*5+j*2.1;bc.filter='blur(6px)';bc.strokeStyle='rgba(170,120,255,'+(.55*al)+')';bc.lineWidth=26*(1-k*.5);bc.beginPath();bc.arc(0,0,R*(1-j*.18),s0,s0+2.4);bc.stroke();bc.filter='none';bc.strokeStyle='rgba(245,235,255,'+(.8*al)+')';bc.lineWidth=4;bc.beginPath();bc.arc(0,0,R*(1-j*.18),s0,s0+2.4);bc.stroke()}
+   bc.restore();continue}
+  if(q.flash){bc.save();bc.globalCompositeOperation='lighter';let fg=bc.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s*(1+k));fg.addColorStop(0,`rgba(255,250,235,${.9*(1-k)})`);fg.addColorStop(1,'rgba(190,160,255,0)');bc.fillStyle=fg;bc.beginPath();bc.arc(q.x,q.y,q.s*(1+k),0,6.283);bc.fill();bc.restore();continue}
+  if(q.fall){sparkle(bc,q.x0+(q.cx-q.x0)*k,q.y0+(q.cy-q.y0)*k,q.s*(1-k),1-k);continue}
+  if(q.dest){const D2=q.dest,e=k*k*(3-2*k),x=(1-e)*(1-e)*q.x0+2*(1-e)*e*q.cx+e*e*D2[0],y=(1-e)*(1-e)*q.y0+2*(1-e)*e*q.cy+e*e*D2[1];if(q.land){if(q.g.swap&&!paused)q.g.fade=Math.min(1,(q.g.fade||0)+.05);const hold=1-(q.g.fade||0);bc.save();bc.globalAlpha=(k<.1?k*10:1)*hold;bc.shadowColor='#b9a0ff';bc.shadowBlur=6;bc.fillStyle=k>=1?'#5b3fd0':'#8a6cff';const z=k>=1?2.4:q.s*2.2;bc.fillRect(x-z/2,y-z/2,z,z);bc.restore();if(k<1)sparkle(bc,x,y,q.s,.5);continue}sparkle(bc,x,y,q.s*(1-k*.6),k<.1?k*10:(k>.85?(1-k)/.15:1));continue}
+  if(!tip)continue;
+  if(q.orbit){const a=q.a+k*9,r=q.r*(1-k);sparkle(bc,tip[0]+Math.cos(a)*r,tip[1]+Math.sin(a)*r*.6,q.s,1-k*.5);continue}
+  const e=k*k*(3-2*k),x=(1-e)*(1-e)*q.x0+2*(1-e)*e*q.cx+e*e*tip[0],y=(1-e)*(1-e)*q.y0+2*(1-e)*e*q.cy+e*e*tip[1];sparkle(bc,x,y,q.s*(1-k*.4),k<.1?k*10:1)}}}
+gatherTick();// ---------- (이전) 한 번 터치: 후 불어 달 고리에 저장 ----------
+async function save(text){if(state==='select'&&(seq('saveSwirl').length||seq('saveBloom').length))return saveBloom(text);if(state!=='select'||!sprouts.length)return;clearInterval(sproutTimer);busy=true;state='save';moonArea(false);beamOn=false;
+ const main=sprouts[0];sprouts.slice(1).forEach(s=>sink(s.d));sprouts=[];
+ const fly=main.d;fly.style.transition='none';const w0=main.h*FLR;
+ const place=(px,py,sc)=>{fly.style.left=(px-w0/2)+'px';fly.style.top=(py-main.h)+'px';fly.style.transform=`scale(${sc})`};
+ const P={blow_mM1:[.26,.97,.85],blow_k1:[.3,.95,.75],blow_m12:[.35,.8,.65],blow_k2:[.39,.66,.55],blow_m23:[.39,.64,.55]};
+ const MS={blow_k2:300,blow_m23:140,blow_k3:240,blow_m3b:170,blow_k3b:300,blow_mbc:170,blow_k3c:280,blow_k4:440};
+ await once(seq('blow'),n=>MS[n]||120,n=>{
+  if(P[n]){const[a,bq,sc]=P[n];const[x,y]=yp(a,bq);place(x,y,sc)}
+  if(n==='blow_k3'){wind=yp(.43,.60);flyToRing(fly,text)}
+  if(n==='blow_m3b')wind=yp(.40,.57);if(n==='blow_k3b')wind=yp(.38,.60);if(n==='blow_mbc')wind=yp(.50,.58);if(n==='blow_k3c')wind=yp(.43,.62);
+  if(n==='blow_m34')wind=null});
+ wind=null;busy=false;standIdle()}
+// 후 부는 바람: 입에서 나와 굽이치며 앞(왼쪽)으로 흘러가는 바람결 줄기(침처럼 튀는 점 대신)
+let wind=null,gusts=[],gustT=0;
+(function windTick(){if(wind&&!paused&&(gustT++%5===0)){const[x,y]=wind,r=Math.random;
+  gusts.push({x,y,vx:-(4.2+r()*1.6),vy:-(.2+r()*.9)+(r()<.3?.6:0),amp:3+r()*5,ph:r()*6.28,age:0,life:40,max:40,len:9+(r()*7|0)});
+  if(r()<.25)parts.push({x:x-20-r()*30,y:y-10+r()*20,vx:-2.5-r()*1.5,vy:-.4,g:0,life:26,max:26,s:4,c:'#ffffff'})}
+ requestAnimationFrame(windTick)})();
+function drawGusts(){gusts=gusts.filter(q=>q.life>0);for(const q of gusts){if(!paused){q.age++;q.life--}
+  const hx=q.x+q.vx*q.age,hy=q.y+q.vy*q.age,fade=q.life/q.max;
+  for(let k=0;k<q.len;k++){const t=q.age-k*1.1;if(t<0)break;const grow=Math.min(1,t/12);
+   const px=q.x+q.vx*t,py=q.y+q.vy*t+Math.sin(q.ph+t*.32)*q.amp*grow;
+   g.globalAlpha=Math.max(0,(1-k/q.len)*fade*.85);g.fillStyle=k<3?'#ffffff':(k<7?'#dff0ff':'#a9d2ff');
+   const sz=k<2?4:4;g.fillRect(Math.round(px/4)*4,Math.round(py/4)*4,sz*(k<5?2:1),sz)}}}
+tick();
+function flyToRing(el,text,dur=1500){const r=el.getBoundingClientRect(),s=stage.getBoundingClientRect();const sx=r.left-s.left+r.width/2,sy=r.top-s.top+r.height/2;const[tx,ty]=yp(.6,.16);
+ // 바람에 밀려 왼쪽 위로 떠올랐다가, 크게 돌아 달 고리로 들어감
+ const cx=sx-W()*.18,cy=Math.min(sy,ty)-H()*.12;
+ el.style.transition='none';const t0=performance.now(),D=T(dur);
+ (function f(now){if(paused){requestAnimationFrame(f);return}const k=Math.min(1,(now-t0)/D),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;const x=(1-e)*(1-e)*sx+2*(1-e)*e*cx+e*e*tx,y=(1-e)*(1-e)*sy+2*(1-e)*e*cy+e*e*ty;
+  el.style.left=(x-r.width/2)+'px';el.style.top=(y-r.height/2)+'px';el.style.transform=`scale(${.6*(1-k*.85)}) rotate(${k*200}deg)`;
+  parts.push({x,y,vx:(Math.random()-.5),vy:(Math.random()-.5),life:18,max:18,s:4,c:SPARK[(Math.random()*4)|0]});
+  if(k<1)requestAnimationFrame(f);else{el.remove();burst(tx,ty,30,MOON,3,.02);addClip(text)}})(t0)}
+function addClip(text){clips.unshift(text);clips=clips.slice(0,8);renderClips()}
+function renderClips(){const c=$('#clips');c.innerHTML='';if(!clips.length){c.innerHTML='<span style="font-size:13px;opacity:.7">아직 없어요</span>';return}clips.forEach(t=>{const b=document.createElement('button');b.textContent='🌼 '+t;b.onclick=()=>{if(!open)openClip().then(()=>pickClip(t));else pickClip(t)};c.append(b)})}
+// ---------- 두 번 터치: 클립보드(꽃밭) ----------
+let swayTimer=null;
+async function openClip(){if(busy)return;if(open){return closeClip()}busy=true;clearTimeout(idleTimer);await wake();if(state==='select')endSelect();open=true;state='open';
+ const b=yb();const kneel=once(seq('kneel'),130);
+ // 꽃밭이 쑥: 저장된 꽃 + 장식 꽃
+ const n=Math.max(clips.length,1);const span=[W()*.04,W()*.96];
+ for(let i=0;i<14;i++){await wait(45);const x=span[0]+(span[1]-span[0])*(i+.5)/14+(Math.random()-.5)*20;flower(x,b.h*(.13+Math.random()*.07),{front:Math.random()<.3})}
+ clips.forEach((t,i)=>{const x=i===0?b.x+b.w*.2:span[0]+(i/(n))*(b.x-span[0]-10)+20;flower(x,i===0?b.h*.34:b.h*.26,{glow:i===0,front:true,label:t,clip:t})});
+ await kneel;busy=false;swayLoop()}
+function swayLoop(){const s=seq('sway');let i=0;cancel();fillStrip(s);const my=token;
+ (function step(){if(my!==token||state!=='open')return;if(paused){loopTimer=setTimeout(step,50);return}let n=s[i%s.length];if(n==='look_k1'&&Math.random()<.45&&has('look_blink')){show('look_blink');loopTimer=setTimeout(()=>{show(n);loopTimer=setTimeout(step,T(170))},T(120));i++;return}show(n);i++;loopTimer=setTimeout(step,T(n.startsWith('sway_k')?260:170))})()}
+async function closeClip(){busy=true;cancel();clearFlowers();open=false;await once(seq('kneel').slice().reverse(),110);busy=false;standIdle()}
+// ---------- 붙여넣기(사용자 결정 2026-12-01): 지팡이를 휘둘러 보라색 운석을 대각선으로 떨굼 → 입력칸에 부딪혀 부서지며 별빛·달빛이 흩어지고 글자가 됨 ----------
+let meteors=[];
+function meteorTick(){if(meteors.length){meteors=meteors.filter(m=>!m.done);for(const m of meteors){if(!paused)m.t+=m.sp;const k=Math.min(1,m.t),e=k*k;
+  const x=m.x0+(m.x1-m.x0)*e,y=m.y0+(m.y1-m.y0)*e;m.hist.push([x,y]);if(m.hist.length>14)m.hist.shift();
+  bc.save();bc.globalCompositeOperation='lighter';bc.lineCap='round';
+  {const dx=m.x0-m.x1,dy=m.y0-m.y1,dl=Math.hypot(dx,dy)||1,L=Math.min(420,dl*e),ex=x+dx/dl*L,ey=y+dy/dl*L;// 머리 뒤로 곧은 꼬리(가늘어지며 사라짐)
+   for(const[w,c0,bl]of[[80,'150,100,255',18],[40,'200,170,255',7],[14,'255,248,235',0]]){const lg2=bc.createLinearGradient(x,y,ex,ey);lg2.addColorStop(0,'rgba('+c0+',.9)');lg2.addColorStop(1,'rgba('+c0+',0)');bc.filter=bl?'blur('+bl+'px)':'none';bc.strokeStyle=lg2;bc.lineWidth=w;bc.beginPath();bc.moveTo(x,y);bc.lineTo(ex,ey);bc.stroke()}}
+  // 운석 머리(사용자 참고: 요미 강화공격): 바위 대신 길쭉한 빛 덩어리, 가운데 흰빛·바깥 보라
+  {const ang=Math.atan2(m.y1-m.y0,m.x1-m.x0);bc.filter='none';bc.translate(x,y);bc.rotate(ang);
+   for(const[lx,ly,c0,c1,bl]of[[130,42,'rgba(170,120,255,.75)','rgba(120,70,255,0)',14],[86,22,'rgba(225,205,255,.95)','rgba(180,140,255,0)',5],[52,10,'rgba(255,252,245,1)','rgba(255,240,255,0)',0]]){
+    const eg=bc.createRadialGradient(0,0,0,0,0,lx);eg.addColorStop(0,c0);eg.addColorStop(1,c1);bc.filter=bl?'blur('+bl+'px)':'none';bc.fillStyle=eg;bc.beginPath();bc.ellipse(-lx*.35,0,lx,ly,0,0,6.283);bc.fill()}
+   bc.filter='none';bc.setTransform(1,0,0,1,0,0)}
+  bc.restore();  if(!paused&&Math.random()<.8)gathers.push({x0:x,y0:y,cx:x+(Math.random()-.5)*30,cy:y-10-Math.random()*20,t:0,sp:.05,s:1.5+Math.random()*2,fall:true});
+  if(k>=1){m.done=true;m.onHit&&m.onHit(x,y)}}}
+ requestAnimationFrame(meteorTick)}
+meteorTick();
+async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=bar.getBoundingClientRect();
+ const hx=br.left+Math.min(br.width*.5,24+text.length*7),hy=br.top+br.height/2;// 떨어질 곳: 입력칸 글자 시작 근처
+ let hit=null;const hitP=new Promise(r=>hit=r);
+ // 지팡이 휘두르기(빠르게 한 바퀴) → 마지막에 운석 발사
+ await once(SWQ.slice(0,7),n=>n==='sw0'?260:40);show('sw0');
+ const tip=tipPt()||[br.left,br.top-200];sparkle(bc,tip[0],tip[1],16,1);for(let i=0;i<2;i++)gathers.push({flash:true,x:tip[0],y:tip[1],t:0,sp:.06,s:40+i*20});
+ // 하늘(화면 위 바깥, 오른쪽 위)에서 대각선으로
+ const sr=stage.getBoundingClientRect();meteors.push({x0:sr.right-6,y0:sr.top+sr.height*.06,x1:hx,y1:hy,t:0,sp:.05,hist:[],onHit:(x,y)=>hit([x,y])});
+ const[ix,iy]=await hitP;
+ // 부딪힘: 번쩍 + 별빛·달빛 파편이 사방으로 → 입력칸 글자 자리로 내려앉으며 글자 생성
+ for(let i=0;i<3;i++)gathers.push({flash:true,x:ix,y:iy,t:0,sp:.03,s:70+i*45});gathers.push({ring:true,x:ix,y:iy+4,t:0,sp:.022});
+ bar.animate([{transform:'translateY(0)'},{transform:'translateY(4px)'},{transform:'translateY(-2px)'},{transform:'translateY(0)'}],{duration:260});
+ const before=bar.textContent?bar.textContent+' ':'';const s0=stage.getBoundingClientRect();
+ burst(ix-s0.left,iy-s0.top,30,['#ffffff','#fff4c8','#e9dcff','#b9a0ff'],5,.12);
+ // 흩어진 별빛이 그대로 글자 모양으로 모임(사용자 지시 2026-12-01): 입력칸 글꼴로 글자를 그려 점을 뽑고, 빛 조각 하나하나가 그 점으로 날아가 글자를 이룸 → 다 모이면 진짜 글자로 바뀜
+ const cs=getComputedStyle(bar),fs=parseFloat(cs.fontSize),font=cs.fontWeight+' '+fs+'px '+cs.fontFamily;
+ const mc=document.createElement('canvas').getContext('2d');mc.font=font;
+ const x0=br.left+parseFloat(cs.paddingLeft)+mc.measureText(before).width,tw=Math.ceil(mc.measureText(text).width)+4,th=Math.ceil(fs*1.5);
+ mc.canvas.width=tw;mc.canvas.height=th;mc.font=font;mc.textBaseline='middle';mc.fillStyle='#000';mc.fillText(text,0,th/2);
+ const px=mc.getImageData(0,0,tw,th).data,pts=[],step=Math.max(2,Math.round(fs/7));
+ for(let y=0;y<th;y+=step)for(let x=0;x<tw;x+=step)if(px[(y*tw+x)*4+3]>110)pts.push([x0+x,hy-th/2+y]);
+ pts.sort(()=>Math.random()-.5);const glyph={swap:false,fade:0};const use=pts.slice(0,Math.min(pts.length,900));
+ use.forEach(([gx,gy],i)=>{const a=Math.random()*6.283,r=30+Math.random()*110;
+  gathers.push({x0:ix+Math.cos(a)*8,y0:iy+Math.sin(a)*8,cx:ix+Math.cos(a)*r,cy:iy+Math.sin(a)*r*.6-50-Math.random()*40,t:-Math.random()*.3,sp:.026+Math.random()*.012,s:1.1+Math.random()*1.2,dest:[gx,gy],land:true,g:glyph})});
+ // 빛 조각이 거의 다 내려앉으면 바로 진짜 글자로 바꿈(별빛은 그 위에서 서서히 사라짐 → 끊김 없이 이어짐)
+ await new Promise(r=>{const L=gathers.filter(q=>q.g===glyph),t0=performance.now();(function c(){if(L.filter(q=>q.t>=1).length>=L.length*.9||performance.now()-t0>T(2500))r();else requestAnimationFrame(c)})()});
+ bar.textContent=before+text;const sp2=document.createElement('span');
+ bar.innerHTML='';bar.append(document.createTextNode(before));sp2.textContent=text;sp2.style.textShadow='0 0 8px #c9b6ff,0 0 16px #9d86ff';bar.append(sp2);
+ glyph.swap=true;sp2.animate([{opacity:.35},{opacity:1}],{duration:T(330),easing:'ease-out'});
+ bar.animate([{boxShadow:'0 0 0 0 #c9b6ff'},{boxShadow:'0 0 0 14px #c9b6ff00'}],{duration:700});
+ await wait(500);sp2.style.transition='text-shadow .6s';sp2.style.textShadow='none';await wait(300)}
+// ---------- (이전) 꽃 따서 걸어가 심기 ----------
+async function pickClip(text){if(busy||!open)return;busy=true;state='pick';cancel();
+ [...FL.children].forEach(sink);open=false;
+ await once(seq('pick'),n=>n==='pick_k1'?380:120);
+ if(seq('saveSwirl').length){await meteorPaste(text);busy=false;standIdle();return}
+ // (이전) 입력칸 왼쪽 끝 쪽으로 총총(실제 위치 이동)
+ const target=.04,from=homeLeft,dist=Math.abs(from-target);
+ if(dist>.02){const t=T(450+dist*2200);loop(seq('run'),80);
+  await yomi.animate([{left:from*100+'%'},{left:target*100+'%'}],{duration:t,easing:'linear',fill:'forwards'}).finished;yomi.style.left=target*100+'%';homeLeft=target;cancel()}
+ let planted=null;
+ const PMS=PLANT_MS,E=plantEv('plant');
+ // 넘어진 순간(pf_16) 꽃이 땅에 꽂혀 빛나고, 웃는 장면에서 입력, 일어선 뒤 꽃이 들어감
+ await once(seq('plant'),n=>PMS[n]||105,n=>{
+  if(n===E.at){const b=yb();planted=flower(b.x+b.w*E.x,b.h*E.h,{glow:true,front:E.front,lift:b.h*(E.lift||0)});if(E.dust)burst(...yp(.45,.97),14,['#e9dcff','#c3a6ff','#fff'],2.2,.06)}
+  if(n===E.input){bar.textContent=(bar.textContent?bar.textContent+' ':'')+text;bar.animate([{boxShadow:'0 0 0 0 #bfe0ff'},{boxShadow:'0 0 0 12px #bfe0ff00'}],{duration:700});
+   if(planted){const r=planted.getBoundingClientRect(),s=stage.getBoundingClientRect();burst(r.left-s.left+r.width/2,r.top-s.top+r.height*.3,26,SPARK,2.6,.03)}}
+  if(E.sink.includes(n)&&planted){sink(planted);planted=null}});
+ busy=false;standIdle()}
+// ---------- 입력 ----------
+let clickTimer=null;
+yomi.addEventListener('click',e=>{if(mode!=='demo')return;clearTimeout(clickTimer);
+ if(e.detail>=2){openClip();return}
+ clickTimer=setTimeout(()=>{if(state==='select')save(lastSel);else if(state==='doze'){wake().then(standIdle)}},T(260)/((+spd.value)/110))});
+document.addEventListener('selectionchange',()=>{if(mode!=='demo')return;const s=getSelection();const t=s&&s.rangeCount&&$('#src').contains(s.anchorNode)?String(s).trim():'';
+ if(t){lastSel=t.slice(0,60);clearTimeout(endSelTimer);startSelect()}else{clearTimeout(endSelTimer);endSelTimer=setTimeout(()=>{if(state==='select'&&!busy)endSelect()},1200)}});
+let endSelTimer=null;
+// 심기 장면별 시간(ms). 없는 장면은 105ms
+const PLANT_MS={pl_15:150,pl_17:160,pl_20:180,pl_22c:150,pl_23:240,pl_26:420,pl_29:520,pl_29c:130,
+ pf_10:110,pf_12:90,pf_13:80,pf_14:80,pf_15:80,pr_16:240,pe_17:940,pm_a:170,pm_b:170,pr_27:200,pr_29:450,pf_31:150,pk_33:160,pn_a:150,pn_b:150,ks_35:200,ks_37:200,ks0:260,ks_up:150,kneel_mM1:150};
+// 심기 종류별 꽃 나오는 장면·위치(요미 칸 너비 비율)·입력 장면·꽃 들어가는 장면
+function plantEv(m){const s=seq(m);return s.includes('pr_16')?{at:'pr_16',x:.355,h:.10,front:true,lift:.06,input:'pr_29',sink:['kneel_mM1'],dust:true}:{at:'pl_23',x:.31,h:.14,front:true,input:'pl_26',sink:['plant_m2M','pl_29m'],dust:false}}
+// ---------- 모드 ----------
+let mode='demo';
+function resetStage(){cancel();if(typeof moonArea==='function')moonArea(false);beamOn=false;clearInterval(sproutTimer);clearTimeout(idleTimer);clearFlowers();sprouts=[];open=false;busy=false;state='idle';homeLeft=.5;yomi.getAnimations().forEach(a=>a.cancel());yomi.style.left='50%'}
+function setMode(m){mode=m;document.querySelectorAll('header button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));resetStage();
+ if(m==='demo'){enter();return}
+ if(m==='enter'){(async function again(){await enter();clearTimeout(idleTimer);await wait(1200);if(mode==='enter')again()})();return}
+ if(m==='doze'){state='doze';dozeLoop();return}
+ if(m==='clap'){loop(seq('clap'),95);return}
+ if(m==='paste'){(async function again(){bar.textContent='';await meteorPaste('달이 밝은 밤에는 꽃밭이 더 환해져요.');standIdle();await wait(1400);if(mode==='paste')again()})();return}
+ if(m==='save'){const s=getSelection(),rg=document.createRange(),tn=$('#src').firstChild;rg.setStart(tn,0);rg.setEnd(tn,Math.min(22,tn.length));s.removeAllRanges();s.addRange(rg);state='select';moonArea(true);(async function again(){await moonUp();await wait(1400);if(mode!=='save')return;await saveBloom(String(rg));await wait(800);if(mode!=='save')return;s.removeAllRanges();s.addRange(rg);state='select';moonArea(true);again()})();return}
+ if(m==='moon'){const s=getSelection(),rg=document.createRange(),tn=$('#src').firstChild;rg.setStart(tn,0);rg.setEnd(tn,Math.min(22,tn.length));s.removeAllRanges();s.addRange(rg);state='select';moonArea(true);moonUp();return}
+ if(m==='twirl'){moonArea(true);state='select';once(seq('twirl'),95).then(()=>{if(mode==='twirl')loop(seq('sprinkle'),140)});return}
+ if(m==='sway'){state='open';swayLoop();return}
+ if(m==='run'){loop(seq('run'),80);return}
+ const isP=m==='plant'||m==='plantKneel',E=isP?plantEv(m):null;if(m==='plant'){homeLeft=.3;yomi.style.left='30%'}// 넘어지기는 넓어서 왼쪽으로
+ const list={blow:seq('blow'),plant:seq('plant'),plantKneel:seq('plantKneel')}[m];(async function again(){let pf=null;await once(list,isP?(n=>PLANT_MS[n]||105):130,n=>{if(isP){if(n===E.at){const b=yb();pf=flower(b.x+b.w*E.x,b.h*E.h,{glow:true,front:E.front,lift:b.h*(E.lift||0)});if(E.dust)burst(...yp(.45,.97),14,['#e9dcff','#c3a6ff','#fff'],2.2,.06)}if(E.sink.includes(n)&&pf){sink(pf);pf=null}}if(n==='blow_k3')wind=yp(.43,.60);if(n==='blow_m3b')wind=yp(.40,.57);if(n==='blow_k3b')wind=yp(.38,.60);if(n==='blow_mbc')wind=yp(.50,.58);if(n==='blow_k3c')wind=yp(.43,.62);if(n==='blow_m34')wind=null});wind=null;await wait(700);if(mode===m)again()})()}
+document.querySelectorAll('header button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+spd.oninput=()=>$('#spdv').textContent=spd.value+'ms/장';spd.oninput();
+$('#gemOn').checked=useGem;$('#gemOn').onchange=e=>{try{localStorage.setItem('yomiGem',e.target.checked?'1':'0')}catch(_){}location.reload()};
+$('#pp').onclick=togglePause;$('#prev').onclick=()=>stepFrame(-1);$('#next').onclick=()=>stepFrame(1);
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;if(e.code==='Space'){e.preventDefault();togglePause()}else if(e.key==='ArrowLeft'){e.preventDefault();stepFrame(-1)}else if(e.key==='ArrowRight'){e.preventDefault();stepFrame(1)}});
+setMode('demo');
+</script></body></html>
