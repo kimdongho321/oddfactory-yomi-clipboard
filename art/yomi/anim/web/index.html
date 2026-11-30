@@ -247,7 +247,7 @@ function beamTick(){const W=beam.width=innerWidth,H=beam.height=innerHeight;bc.c
 beamTick();
 async function moonUp(){beamOn=true;await once(seq('moonUp'),120);if(state!=='select')return;loop(seq('moonHold'),620)}
 // ---------- 글 선택 중: 꽃 쑥쑥 + 지팡이 들어 달빛 비추기 ----------
-async function startSelect(){if(busy||state==='select')return;// 꽃 목록 창이 열려 있어도 달빛 비추기(창은 X로만 닫힘)clearTimeout(idleTimer);stopCycle();await wake();state='select';moonArea(true);
+async function startSelect(){if(busy||state==='select')return;/* 꽃 목록 창이 열려 있어도 달빛 비추기(창은 X로만 닫힘) */clearTimeout(idleTimer);stopCycle();await wake();state='select';moonArea(true);
  if(seq('moonHold').length){await moonUp()}else{await once(seq('twirl'),95);if(state!=='select')return;loop(seq('sprinkle'),140)}
  clearInterval(sproutTimer);sprouts=[]}// 글 고르는 동안 꽃이 피어나던 것은 뺌(사용자 지시 2026-12-01)
 function addSprout(){if(state!=='select')return;const b=yb(),max=9;if(sprouts.length>=max)return;
