@@ -171,6 +171,7 @@ for nm in ['ck_L', 'ck_R', 'ck_La', 'ck_Lb', 'ck_Ra', 'ck_Rb', 'ck_Lm', 'ck_Rm',
         o = Image.new('RGBA', im.size); o.alpha_composite(im, (0, 1196 - bb[3]))
         unify(o, REF).resize((512, 512), Image.LANCZOS).save(os.path.join(WEB, 'frames', nm + '.png')); have.append(nm); ck.append(nm)
 SEQ['cheek'] = ck
+SEQ['cheekL'] = [n for n in ck if n.startswith('ck_L')]  # 앱에는 왼쪽 볼 당김만
 BG = os.path.join(D, 'bg')
 for src, dst, crop in (('flower_moon.png' if os.path.exists(os.path.join(D, 'bg', 'flower_moon.png')) else 'flower_bud.png', 'flower.png', True),):
     p = os.path.join(BG, src)

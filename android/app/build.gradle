@@ -3,7 +3,7 @@ plugins { id 'com.android.application' }
 def webAssets=layout.buildDirectory.dir('generated/webAssets')
 def stageWeb=tasks.register('stageWeb',Sync){
  // ?깆뿉 ?ㅼ젣濡??곕뒗 紐⑥뀡???λ㈃留??ｋ뒗???덉슜 紐⑸줉). 誘몃━蹂닿린 ?꾩슜쨌??紐⑥뀡 ?λ㈃? 鍮쇨퀬.
- def keys=['enter','sit','doze','kneel','sway','pick','run','moonUp','moonHold','saveSwirl','cheek']
+ def keys=['enter','sit','doze','kneel','sway','pick','run','moonUp','moonHold','saveSwirl','cheekL']
  def seqText=rootProject.file('../art/yomi/anim/web/frames.js').getText('UTF-8')
  def seq=new groovy.json.JsonSlurper().parseText((seqText=~/const SEQ=(\{.*?\});/)[0][1])
  def used=(keys.collectMany{ seq[it]?:[] }+['idle_k0','look_k1','look_blink']) as Set
@@ -14,7 +14,7 @@ def stageWeb=tasks.register('stageWeb',Sync){
 android {
  namespace 'com.oddfactory.yomi'
  compileSdk 35
- defaultConfig { applicationId 'com.oddfactory.yomi'; minSdk 26; targetSdk 35; versionCode 14; versionName '0.2.3' }
+ defaultConfig { applicationId 'com.oddfactory.yomi'; minSdk 26; targetSdk 35; versionCode 15; versionName '0.2.4' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  sourceSets.main.assets.setSrcDirs([webAssets,'src/main/assets_extra'])
  lint { checkReleaseBuilds false; abortOnError false }

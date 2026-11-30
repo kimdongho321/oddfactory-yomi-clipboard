@@ -488,7 +488,7 @@ window.Yomi={
  dragMove(dx,dy){if(!dragging)return;const s=stage.getBoundingClientRect(),w=yomi.getBoundingClientRect().width,h=yomi.getBoundingClientRect().height;
   const x=Math.max(-w*.3,Math.min(s.width-w*.7,dragO.x+dx)),y=Math.max(0,Math.min(s.height-h*.6,dragO.y-dy));yomi.style.left=x+'px';yomi.style.bottom=y+'px';
   // 볼 당김: 끄는 방향 쪽 볼이 늘어남(조금 → 많이)
-  const nf=Math.abs(dx)>40;if(nf&&!dragFar)flailN=0;dragSide=dx<0?'L':'R';dragFar=nf;if(!dragFar){const n='ck_'+dragSide;if(has(n))show(n)}},
+  const nf=Math.abs(dx)>40;if(nf&&!dragFar)flailN=0;dragSide='L';dragFar=nf;// 오른쪽으로 끌어도 볼 당김은 왼쪽 그림만(사용자 지시)if(!dragFar){const n='ck_'+dragSide;if(has(n))show(n)}},
  dragEnd(){if(!dragging)return;dragging=false;clearInterval(flailT);yomi.classList.remove('held');show('idle_k0');
   // 놓으면 하던 동작으로 돌아감(글자 선택 중이면 달빛 비추기 자세, 꽃밭이 열려 있으면 꽃밭 대기, 아니면 대기)
   setTimeout(()=>{if(dragging)return;if(state==='select'){beamOn=true;loop(seq('moonHold'),620)}else if(open)show('idle_k0');else if(state==='doze')dozeLoop();else{state='idle';show('idle_k0')}},T(120));const s=stage.getBoundingClientRect(),r=yomi.getBoundingClientRect();homeLeft=(r.left-s.left)/s.width;yomi.style.left=homeLeft*100+'%';if(state==='idle')setIdleTimer()},
