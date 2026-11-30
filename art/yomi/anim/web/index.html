@@ -32,7 +32,9 @@ html.app body,html.app #ymenu,html.app .fl span{font-family:Maple,sans-serif}
 #clipPanel .cpT{font-weight:700;font-size:15px;text-align:center;position:relative;padding:4px 36px}#clipPanel .cpX{position:absolute;right:0;top:50%;transform:translateY(-50%);width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #b8a6ff;background:#3a3466;color:#f4f0ff;font-family:sans-serif;font-size:16px;line-height:1}#clipPanel.dim{opacity:.18!important;pointer-events:none}#clipPanel .cpE{font-size:14px;opacity:.85;text-align:center;padding:8px}
 #clipPanel .cpC{display:flex;gap:10px;align-items:center;text-align:left;font:inherit;font-size:14px;background:#3a3466;color:#f4f0ff;border:2px solid #6e5fc0;border-radius:14px;padding:8px 10px}
 #clipPanel .cpC img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated;flex:none;filter:drop-shadow(0 0 6px #bfe0ff)}
-#clipPanel .cpC span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all;line-height:1.35}.exitBeam{position:absolute;pointer-events:none;z-index:1;background:linear-gradient(180deg,#fff6e0dd 0%,#d9c8ff99 40%,#b9a0ff44 85%,transparent 100%);filter:blur(6px);opacity:0;transform-origin:50% 0;border-radius:40% 40% 50% 50%}
+#clipPanel .cpC span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all;line-height:1.35}.exitBeam{position:absolute;pointer-events:none;z-index:1;opacity:0;transform-origin:50% 0;mix-blend-mode:screen;
+ background:linear-gradient(90deg,transparent 0%,#b9a0ff66 18%,#d9ceff99 38%,#fff6e0ee 50%,#d9ceff99 62%,#b9a0ff66 82%,transparent 100%);
+ clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);filter:blur(2px)}/* 달빛 비추기처럼 곧은 줄기(달 쪽 좁고 아래로 넓게) */
 .exitStep{position:absolute;z-index:2;pointer-events:none;border-radius:6px;background:linear-gradient(180deg,#e9dcffcc,#9d86ff66);border:2px solid #f4eeffcc;box-shadow:0 0 12px #c9b6ffaa,inset 0 1px 0 #ffffffaa;opacity:0;transform-origin:50% 100%}#ymenu{position:fixed;z-index:60;width:200px;background:#2b2748f2;border:3px solid #b8a6ff;border-radius:18px;padding:10px;display:grid;gap:8px;color:#f4f0ff;box-shadow:0 6px 24px #0008}
 #ymenu b{font-weight:700;text-align:center;font-size:17px}
 #ymenu button{font:inherit;font-size:16px;font-weight:700;background:#b8a6ff;color:#1d1838;border:0;border-radius:12px;padding:10px}
@@ -150,8 +152,8 @@ async function exitScene(){if(window.__exiting)return;window.__exiting=true;stop
  const mx=mr.left-s0.left+mr.width*.5,my=mr.top-s0.top+mr.height*.5,fx=yr.left-s0.left+yr.width*.5,fy=yr.bottom-s0.top;
  // 2) 달에서 요미 발밑까지 달빛 줄기
  const len=Math.hypot(fx-mx,fy-my),ang=Math.atan2(fx-mx,fy-my)*180/Math.PI;
- const col=document.createElement('div');col.className='exitBeam';col.style.left=(mx-sw*.11)+'px';col.style.top=my+'px';col.style.width=(sw*.22)+'px';col.style.height=len+'px';col.style.transform='rotate('+(-ang)+'deg)';stage.append(col);
- col.animate([{opacity:0,clipPath:'inset(0 0 100% 0)'},{opacity:1,clipPath:'inset(0 0 0 0)'}],{duration:T(600),easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});await wait(550);
+ const col=document.createElement('div');col.className='exitBeam';col.style.left=(mx-sw*.15)+'px';col.style.top=my+'px';col.style.width=(sw*.3)+'px';col.style.height=len+'px';col.style.transform='rotate('+(-ang)+'deg)';stage.append(col);
+ col.animate([{opacity:0,transform:'rotate('+(-ang)+'deg) scaleY(0)'},{opacity:1,transform:'rotate('+(-ang)+'deg) scaleY(1)'}],{duration:T(600),easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});await wait(550);
  // 3) 발밑부터 달까지 보라색 투명 계단이 한 칸씩
  const N=8,stepW=yr.width*.55,th=Math.max(8,sh*.022),steps=[],pts=[];
  for(let i=1;i<=N;i++){const k=i/(N+1),cx=fx+(mx-fx)*k,cy=fy+(my+mr.height*.35-fy)*k;pts.push([cx,cy]);
@@ -196,8 +198,8 @@ async function enter(){busy=true;cancel();const e=seq('enter'),land=Math.max(1,e
  const s0=stage.getBoundingClientRect(),mr=moon.getBoundingClientRect(),yr=yomi.getBoundingClientRect();
  const mx=mr.left-s0.left+mr.width*.5,my=mr.top-s0.top+mr.height*.5,fx=yr.left-s0.left+yr.width*.5,fy=yr.bottom-s0.top;
  const len=Math.hypot(fx-mx,fy-my),ang=Math.atan2(fx-mx,fy-my)*180/Math.PI,col=document.createElement('div');col.className='exitBeam';
- col.style.left=(mx-stage.clientWidth*.11)+'px';col.style.top=my+'px';col.style.width=(stage.clientWidth*.22)+'px';col.style.height=len+'px';col.style.transform='rotate('+(-ang)+'deg)';stage.append(col);
- col.animate([{opacity:0,clipPath:'inset(0 0 100% 0)'},{opacity:1,clipPath:'inset(0 0 0 0)'}],{duration:T(550),easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});await wait(450);
+ col.style.left=(mx-stage.clientWidth*.15)+'px';col.style.top=my+'px';col.style.width=(stage.clientWidth*.3)+'px';col.style.height=len+'px';col.style.transform='rotate('+(-ang)+'deg)';stage.append(col);
+ col.animate([{opacity:0,transform:'rotate('+(-ang)+'deg) scaleY(0)'},{opacity:1,transform:'rotate('+(-ang)+'deg) scaleY(1)'}],{duration:T(550),easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});await wait(450);
  burst(mx,my,20,MOON,2.4,.01);yomi.style.opacity='';
  const dx=mx-fx,dy=my-fy;yomi.animate([{transform:'translate('+dx+'px,'+(dy+yr.height*.3)+'px) scale(.35)',opacity:0,offset:0},{opacity:1,offset:.15},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:T(1800),easing:'cubic-bezier(.3,.1,.35,1)'});
  setTimeout(()=>{col.animate([{opacity:1},{opacity:0}],{duration:T(600),fill:'forwards'});moon.classList.remove('on');setTimeout(()=>col.remove(),T(700))},T(1900));
