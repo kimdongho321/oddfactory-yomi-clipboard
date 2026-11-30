@@ -145,16 +145,26 @@ async function fieldUp(){if(fieldShown)return;fieldShown=true;$('#moon').classLi
 async function fieldDown(){if(!fieldShown)return;fieldShown=false;
  for(const id of ['#fieldF','#fieldB'])$(id).animate([{transform:'translateY(0)'},{transform:'translateY(105%)'}],{duration:T(500),easing:'cubic-bezier(.5,0,.8,.3)',fill:'forwards'});
  await wait(250);$('#moon').classList.remove('on');await wait(300)}
-// ---------- 퇴장(사용자 지시 2026-12-01): 달빛이 내려오며 보라색 투명 계단이 한 칸씩 생기고, 요미가 총총총 올라가 사라짐 ----------
+// 달→아래 달빛 줄기(등장·퇴장): 달빛 비추기처럼 캔버스에 부드럽게 번지는 빛으로. 달 지름 폭에서 시작해 화면 밖까지, 달 쪽은 서서히 나타남
+const moonBeams=[];
+function moonBeam(mx,my,mw,fx,fy){const s0={left:0,top:0},dx=fx-mx,dy=fy-my,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,far=Math.hypot(innerWidth,innerHeight)*1.3;
+ const b={x0:s0.left+mx,y0:s0.top+my,x1:s0.left+mx+ux*far,y1:s0.top+my+uy*far,w0:mw*.5,w1:mw*.5+far*.16,a:0,target:0,grow:0};moonBeams.push(b);
+ return{show(ms){b.target=1;b.dur=ms},hide(ms){b.target=0;b.dur=ms},remove(){const i=moonBeams.indexOf(b);if(i>=0)moonBeams.splice(i,1)}}}
+function drawMoonBeams(bc){for(const b of moonBeams){const st=1/Math.max(1,(b.dur||400)/16.7);b.a+=Math.sign(b.target-b.a)*Math.min(Math.abs(b.target-b.a),st);b.grow=Math.min(1,b.grow+(b.target?st*1.4:0));if(b.a<=0.01)continue;
+ const nx=-(b.y1-b.y0),ny=b.x1-b.x0,nl=Math.hypot(nx,ny)||1,px=nx/nl,py=ny/nl,ex=b.x0+(b.x1-b.x0)*b.grow,ey=b.y0+(b.y1-b.y0)*b.grow,we=b.w0+(b.w1-b.w0)*b.grow;
+ const cone=(k0,k1)=>{bc.beginPath();bc.moveTo(b.x0+px*b.w0*k0,b.y0+py*b.w0*k0);bc.lineTo(b.x0-px*b.w0*k0,b.y0-py*b.w0*k0);bc.lineTo(ex-px*we*k1,ey-py*we*k1);bc.lineTo(ex+px*we*k1,ey+py*we*k1);bc.closePath()};
+ bc.save();bc.globalCompositeOperation='lighter';
+ let g=bc.createLinearGradient(b.x0,b.y0,ex,ey);g.addColorStop(0,'rgba(210,190,255,0)');g.addColorStop(.12,'rgba(210,190,255,.36)');g.addColorStop(.5,'rgba(170,140,255,.2)');g.addColorStop(1,'rgba(190,170,255,.15)');
+ bc.filter='blur(14px)';bc.globalAlpha=b.a;bc.fillStyle=g;cone(1.15,1.15);bc.fill();
+ let c=bc.createLinearGradient(b.x0,b.y0,ex,ey);c.addColorStop(0,'rgba(255,250,235,0)');c.addColorStop(.15,'rgba(255,250,235,.7)');c.addColorStop(1,'rgba(255,246,225,.25)');
+ bc.filter='blur(5px)';bc.fillStyle=c;cone(.35,.32);bc.fill();bc.filter='none';bc.restore()}}// ---------- 퇴장(사용자 지시 2026-12-01): 달빛이 내려오며 보라색 투명 계단이 한 칸씩 생기고, 요미가 총총총 올라가 사라짐 ----------
 async function exitScene(){if(window.__exiting)return;window.__exiting=true;stopCycle();clearTimeout(idleTimer);cancel();beamOn=false;moonArea(false);clipPanel(false);busy=true;state='exit';
  // 1) 오른쪽 위에 달이 뜸(사용자 지시 2026-12-01: 달에서 달빛·계단, 달과 함께 사라짐)
  const moon=$('#moon');moon.classList.add('on');show('idle_k0');await wait(700);
  const sw=stage.clientWidth,sh=stage.clientHeight,s0=stage.getBoundingClientRect(),mr=moon.getBoundingClientRect(),yr=yomi.getBoundingClientRect();
  const mx=mr.left-s0.left+mr.width*.5,my=mr.top-s0.top+mr.height*.5,fx=yr.left-s0.left+yr.width*.5,fy=yr.bottom-s0.top;
  // 2) 달에서 요미 발밑까지 달빛 줄기
- const len=Math.hypot(fx-mx,fy-my),ang=Math.atan2(fx-mx,fy-my)*180/Math.PI;
- const col=document.createElement('div');col.className='exitBeam';{const W=Math.max(sw*.3,mr.width*1.7),p=(W-mr.width)/2/W*100;col.style.left=(mx-W/2)+'px';col.style.top=my+'px';col.style.width=W+'px';col.style.clipPath='polygon('+p+'% 0,'+(100-p)+'% 0,100% 100%,0 100%)'}/* 달 가운데 줄의 양 끝(달 지름)에서 시작 */col.style.height=((stage.clientHeight-my)/Math.max(.2,Math.cos(Math.atan2(fx-mx,fy-my)))+20)+'px';/* 폰 아래 끝까지 쭉 */col.style.transform='rotate('+(-ang)+'deg)';stage.append(col);
- col.animate([{opacity:0,transform:'rotate('+(-ang)+'deg) scaleY(0)'},{opacity:1,transform:'rotate('+(-ang)+'deg) scaleY(1)'}],{duration:T(600),easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});await wait(550);
+ const col=moonBeam(mx,my,mr.width,fx,fy);col.show(T(600));await wait(550);
  // 3) 발밑부터 달까지 보라색 투명 계단이 한 칸씩
  const N=8,stepW=yr.width*.55,th=Math.max(8,sh*.022),steps=[],pts=[];
  for(let i=1;i<=N;i++){const k=i/(N+1),cx=fx+(mx-fx)*k,cy=fy+(my+mr.height*.35-fy)*k;pts.push([cx,cy]);
@@ -172,7 +182,7 @@ async function exitScene(){if(window.__exiting)return;window.__exiting=true;stop
  yomi.animate([{opacity:yomi.style.opacity||1},{opacity:0,transform:(goRight?'scaleX(-1) ':'')+'scale(.4)'}],{duration:T(320),fill:'forwards'});burst(mx,my,30,MOON,2.6,.01);
  moon.animate([{filter:'brightness(1)'},{filter:'brightness(1.8)'}],{duration:T(300),direction:'alternate',iterations:2});await wait(450);
  steps.forEach((st,i)=>setTimeout(()=>st.animate([{opacity:1},{opacity:0,transform:'translateY(-12px)'}],{duration:T(300),fill:'forwards'}),i*35));
- col.animate([{opacity:1},{opacity:0}],{duration:T(600),fill:'forwards'});moon.classList.remove('on');await wait(900);
+ col.hide(T(600));moon.classList.remove('on');await wait(900);
  steps.forEach(st=>st.remove());col.remove();cancel();state='gone';clearTimeout(idleTimer);stopCycle();
  if(AY&&AY.exitDone)AY.exitDone();else{busy=false}}// ---------- 대기 순환(사용자 기획 2026-12-01): 대기 3초 → 졸기 → 깨어 대기 → 달리기 → 대기 → 꽃밭 대기 → 대기 → 달리기 → 졸기 … ----------
 // 글자 선택·터치·클립보드가 오면 순환을 바로 멈추고 그 동작으로 넘어감
@@ -198,12 +208,10 @@ async function enter(){busy=true;cancel();const e=seq('enter'),land=Math.max(1,e
  const moon=$('#moon');moon.classList.add('on');yomi.style.opacity='0';await wait(650);
  const s0=stage.getBoundingClientRect(),mr=moon.getBoundingClientRect(),yr=yomi.getBoundingClientRect();
  const mx=mr.left-s0.left+mr.width*.5,my=mr.top-s0.top+mr.height*.5,fx=yr.left-s0.left+yr.width*.5,fy=yr.bottom-s0.top;
- const len=Math.hypot(fx-mx,fy-my),ang=Math.atan2(fx-mx,fy-my)*180/Math.PI,col=document.createElement('div');col.className='exitBeam';
- {const W=Math.max(stage.clientWidth*.3,mr.width*1.7),p=(W-mr.width)/2/W*100;col.style.left=(mx-W/2)+'px';col.style.top=my+'px';col.style.width=W+'px';col.style.clipPath='polygon('+p+'% 0,'+(100-p)+'% 0,100% 100%,0 100%)'}col.style.height=((stage.clientHeight-my)/Math.max(.2,Math.cos(Math.atan2(fx-mx,fy-my)))+20)+'px';/* 폰 아래 끝까지 쭉 */col.style.transform='rotate('+(-ang)+'deg)';stage.append(col);
- col.animate([{opacity:0,transform:'rotate('+(-ang)+'deg) scaleY(0)'},{opacity:1,transform:'rotate('+(-ang)+'deg) scaleY(1)'}],{duration:T(550),easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});await wait(450);
+ const col=moonBeam(mx,my,mr.width,fx,fy);col.show(T(550));await wait(450);
  burst(mx,my,20,MOON,2.4,.01);yomi.style.opacity='';
  const dx=mx-fx,dy=my-fy;yomi.animate([{transform:'translate('+dx+'px,'+(dy+yr.height*.3)+'px) scale(.35)',opacity:0,offset:0},{opacity:1,offset:.15},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:T(1800),easing:'cubic-bezier(.3,.1,.35,1)'});
- setTimeout(()=>{col.animate([{opacity:1},{opacity:0}],{duration:T(600),fill:'forwards'});moon.classList.remove('on');setTimeout(()=>col.remove(),T(700))},T(1900));
+ setTimeout(()=>{col.hide(T(600));moon.classList.remove('on');setTimeout(()=>col.remove(),T(700))},T(1900));
  await once(e,n=>e.indexOf(n)<land?slow:110,n=>{if(n==='enter_k3')burst(...yp(.4,.97),12,['#e9dcff','#c3a6ff'],2,.05)});busy=false;standIdle()}
 
 // ---------- 달빛 이펙트(도트): 바닥 달빛 영역 + 십자 별가루 ----------
@@ -214,7 +222,7 @@ function pstar(c,x,y,n,a){// 4방향으로 뻗은 도트 별(가운데 밝고 �
  const P=4;x=Math.round(x/P)*P;y=Math.round(y/P)*P;c.globalAlpha=a;c.fillStyle='#ffffff';c.fillRect(x-P/2,y-P/2,P,P);
  for(let i=1;i<=n;i++){c.fillStyle=i<n?'#f4eeff':'#c9b6ff';c.fillRect(x-P/2,y-P/2-i*P,P,P);c.fillRect(x-P/2,y-P/2+i*P,P,P);c.fillRect(x-P/2-i*P,y-P/2,P,P);c.fillRect(x-P/2+i*P,y-P/2,P,P)}
  if(n>=2){c.fillStyle='#dccfff';c.globalAlpha=a*.7;[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([dx,dy])=>c.fillRect(x-P/2+dx*P,y-P/2+dy*P,P,P))}}
-function moonTick(){const W=gfx.width=stage.clientWidth,H=gfx.height=stage.clientHeight;gg.clearRect(0,0,W,H);
+function moonTick(){const W=gfx.width=stage.clientWidth,H=gfx.height=stage.clientHeight;gg.clearRect(0,0,W,H);try{drawMoonBeams(gg)}catch(e){}/* 달빛 줄기는 요미 뒤(아래 캔버스)에 */
  moonA+=((moonOn?1:0)-moonA)*.06;
  if(moonA>.02){const b=yb(),cx=b.x+b.w*.5,cy=b.y+b.h*.95,rx=b.w*.66,ry=b.w*.15,t=performance.now()/1000;
   // 바닥 달빛(사용자 지시 2026-11-30: 도트 말고 참고 사진처럼 부드럽게 빛나는 보라 원): 은은한 원 + 빛나는 테두리 + 돌아가는 빛 줄
