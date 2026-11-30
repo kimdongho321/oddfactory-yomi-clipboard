@@ -148,16 +148,22 @@ async function fieldDown(){if(!fieldShown)return;fieldShown=false;
 // 달→아래 달빛 줄기(등장·퇴장): 달빛 비추기처럼 캔버스에 부드럽게 번지는 빛으로. 달 지름 폭에서 시작해 화면 밖까지, 달 쪽은 서서히 나타남
 const moonBeams=[];
 function moonBeam(mx,my,mw,fx,fy){const s0={left:0,top:0},dx=fx-mx,dy=fy-my,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,far=Math.hypot(innerWidth,innerHeight)*1.3;
- const b={x0:s0.left+mx,y0:s0.top+my,x1:s0.left+mx+ux*far,y1:s0.top+my+uy*far,w0:mw*.5,w1:mw*.5+far*.16,a:0,target:0,grow:0};moonBeams.push(b);
+ const b={x0:s0.left+mx,y0:s0.top+my,x1:s0.left+mx+ux*far,y1:s0.top+my+uy*far,w0:mw*.5,w1:mw*.5+far*.11,a:0,target:0,grow:0};moonBeams.push(b);
  return{show(ms){b.target=1;b.dur=ms},hide(ms){b.target=0;b.dur=ms},remove(){const i=moonBeams.indexOf(b);if(i>=0)moonBeams.splice(i,1)}}}
 function drawMoonBeams(bc){for(const b of moonBeams){const st=1/Math.max(1,(b.dur||400)/16.7);b.a+=Math.sign(b.target-b.a)*Math.min(Math.abs(b.target-b.a),st);b.grow=Math.min(1,b.grow+(b.target?st*1.4:0));if(b.a<=0.01)continue;
  const nx=-(b.y1-b.y0),ny=b.x1-b.x0,nl=Math.hypot(nx,ny)||1,px=nx/nl,py=ny/nl,ex=b.x0+(b.x1-b.x0)*b.grow,ey=b.y0+(b.y1-b.y0)*b.grow,we=b.w0+(b.w1-b.w0)*b.grow;
  const cone=(k0,k1)=>{bc.beginPath();bc.moveTo(b.x0+px*b.w0*k0,b.y0+py*b.w0*k0);bc.lineTo(b.x0-px*b.w0*k0,b.y0-py*b.w0*k0);bc.lineTo(ex-px*we*k1,ey-py*we*k1);bc.lineTo(ex+px*we*k1,ey+py*we*k1);bc.closePath()};
- bc.save();bc.globalCompositeOperation='lighter';
- let g=bc.createLinearGradient(b.x0,b.y0,ex,ey);g.addColorStop(0,'rgba(210,190,255,0)');g.addColorStop(.12,'rgba(210,190,255,.36)');g.addColorStop(.5,'rgba(170,140,255,.2)');g.addColorStop(1,'rgba(190,170,255,.15)');
- bc.filter='blur(14px)';bc.globalAlpha=b.a;bc.fillStyle=g;cone(1.15,1.15);bc.fill();
- let c=bc.createLinearGradient(b.x0,b.y0,ex,ey);c.addColorStop(0,'rgba(255,250,235,0)');c.addColorStop(.15,'rgba(255,250,235,.7)');c.addColorStop(1,'rgba(255,246,225,.25)');
- bc.filter='blur(5px)';bc.fillStyle=c;cone(.35,.32);bc.fill();bc.filter='none';bc.restore()}}// ---------- 퇴장(사용자 지시 2026-12-01): 달빛이 내려오며 보라색 투명 계단이 한 칸씩 생기고, 요미가 총총총 올라가 사라짐 ----------
+ /* 사용자 지시 2026-12-01: 가운데만 하얗던 줄기 대신, 폭 전체가 각도 기준으로 매끄럽게 퍼지는 보라빛 + 가장자리가 살짝 또렷하게 */
+ const W=bc.canvas.width,H=bc.canvas.height,oc=moonBeamCanvas(W,H),o=oc.getContext('2d');o.clearRect(0,0,W,H);
+ const far=Math.hypot(b.x1-b.x0,b.y1-b.y0),th=Math.atan((b.w1-b.w0)/far),back=b.w0/Math.tan(th),phi=Math.atan2(b.y1-b.y0,b.x1-b.x0),ax=b.x0-Math.cos(phi)*back,ay=b.y0-Math.sin(phi)*back,E=1.35;
+ const cg=o.createConicGradient(phi-th*E,ax,ay),fr=x=>(x+E)*th/(Math.PI*2),col=(r,g2,bl,a)=>`rgba(${r},${g2},${bl},${a})`;
+ for(const[x,c]of[[-E,col(190,165,255,0)],[-1.12,col(185,150,255,.12)],[-1,col(212,188,255,.44)],[-.88,col(190,160,255,.3)],[-.45,col(198,172,255,.3)],[0,col(228,214,255,.4)],[.45,col(198,172,255,.3)],[.88,col(190,160,255,.3)],[1,col(212,188,255,.44)],[1.12,col(185,150,255,.12)],[E,col(190,165,255,0)]])cg.addColorStop(Math.min(1,fr(x)),c);
+ const R=back+far+40;o.beginPath();o.moveTo(ax,ay);o.lineTo(ax+Math.cos(phi-th*E)*R,ay+Math.sin(phi-th*E)*R);o.lineTo(ax+Math.cos(phi+th*E)*R,ay+Math.sin(phi+th*E)*R);o.closePath();o.fillStyle=cg;o.filter='blur(1.5px)';o.fill();o.filter='none';
+ /* 길이 방향: 달 쪽은 투명하게 시작, 자라는 끝은 부드럽게 */
+ const m=o.createLinearGradient(b.x0,b.y0,b.x1,b.y1),gw=Math.max(.02,b.grow);m.addColorStop(0,'rgba(0,0,0,0)');m.addColorStop(Math.min(.13,gw*.5),'rgba(0,0,0,1)');m.addColorStop(Math.max(Math.min(.13,gw*.5)+.001,gw*.7),'rgba(0,0,0,.85)');m.addColorStop(gw,'rgba(0,0,0,0)');if(gw<1)m.addColorStop(1,'rgba(0,0,0,0)');
+ o.globalCompositeOperation='destination-in';o.fillStyle=m;o.fillRect(0,0,W,H);o.globalCompositeOperation='source-over';
+ bc.save();bc.globalCompositeOperation='screen';bc.globalAlpha=b.a*.55;bc.filter='blur(10px)';bc.drawImage(oc,0,0);bc.filter='none';bc.globalAlpha=b.a;bc.drawImage(oc,0,0);bc.restore()}}
+let _mbc=null;function moonBeamCanvas(w,h){if(!_mbc)_mbc=document.createElement('canvas');if(_mbc.width!==w||_mbc.height!==h){_mbc.width=w;_mbc.height=h}return _mbc}// ---------- 퇴장(사용자 지시 2026-12-01): 달빛이 내려오며 보라색 투명 계단이 한 칸씩 생기고, 요미가 총총총 올라가 사라짐 ----------
 async function exitScene(){if(window.__exiting)return;window.__exiting=true;stopCycle();clearTimeout(idleTimer);cancel();beamOn=false;moonArea(false);clipPanel(false);busy=true;state='exit';
  // 1) 오른쪽 위에 달이 뜸(사용자 지시 2026-12-01: 달에서 달빛·계단, 달과 함께 사라짐)
  const moon=$('#moon');moon.classList.add('on');show('idle_k0');await wait(700);
