@@ -1,5 +1,5 @@
-﻿import os, subprocess, sys
-D=r'C:\Users\ehdrh\Desktop\프로젝트\스피키 클립보드\art\yomi\anim'; OUT=os.path.join(D,'raw_cheek'); sys.path.insert(0,D)
+import os, subprocess, sys
+D=r'C:\Users\ehdrh\Desktop\프로젝트\요미 클립보드\art\yomi\anim'; OUT=os.path.join(D,'raw_cheek'); sys.path.insert(0,D)
 from gen import COMMON
 EXE=os.path.expanduser(r'~\.claude\skills\sprite-gen\.venv\Scripts\sprite-gen.exe')
 REF=os.path.join(D,'..','ref','cheek_eye_shape_ref.png')
