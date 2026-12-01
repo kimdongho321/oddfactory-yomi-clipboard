@@ -407,11 +407,19 @@ function meteorTick(){if(meteors.length){meteors=meteors.filter(m=>!m.done);for(
   if(k>=1){m.done=true;m.onHit&&m.onHit(x,y)}}}
  requestAnimationFrame(meteorTick)}
 meteorTick();
-async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=pasteRect();
- const hx=br.cx!=null?Math.min(br.right-20,br.cx+20):br.left+Math.min(br.width*.5,24+text.length*7),hy=br.top+br.height/2;// 폰: 글자가 실제로 들어갈 커서 자리// 떨어질 곳: 입력칸 글자 시작 근처
+/* 연속 붙여넣기(사용자 지시 2026-12-01): 꽃을 여러 번 누르면 운석이 연달아 떨어지고, 아직 안 들어간 앞 글자들 폭만큼 뒤 칸으로 떨어짐. 실제 입력은 누른 순서대로 */
+let pasteCount=0,pastePend=[],pasteChain=Promise.resolve();
+async function meteorPaste(text,first=true){const SWQ=seq('saveSwirl');const br=pasteRect();
+ const cs=getComputedStyle(bar),fs=APP?Math.max(14,Math.min(22,br.height*.42)):parseFloat(cs.fontSize),font=(APP?'400':cs.fontWeight)+' '+fs+'px '+(APP?'sans-serif':cs.fontFamily);
+ const mc=document.createElement('canvas').getContext('2d');mc.font=font;
+ const before=APP?'':(bar.textContent?bar.textContent+' ':'');
+ const off=pastePend.reduce((s,p)=>s+p.w,0),me={w:mc.measureText((APP||!pastePend.length?'':' ')+text).width};pastePend.push(me);/* 앞에서 기다리는 글자들 폭 */
+ const myTurn=pasteChain;let myDone;pasteChain=new Promise(r=>myDone=r);
+ const hx=br.cx!=null?Math.min(br.right-20,br.cx+off+20):br.left+Math.min(br.width*.5,24+text.length*7)+off,hy=br.top+br.height/2;// 폰: 글자가 실제로 들어갈 커서 자리// 떨어질 곳: 입력칸 글자 시작 근처
  let hit=null;const hitP=new Promise(r=>hit=r);
- // 지팡이 휘두르기(빠르게 한 바퀴) → 마지막에 운석 발사
- await once(SWQ.slice(0,7),n=>n==='sw0'?260:40);show('sw0');
+ try{
+ // 지팡이 휘두르기(빠르게 한 바퀴) → 마지막에 운석 발사. 연달아 누른 두 번째부터는 휘두르지 않고 바로 발사
+ if(first){await once(SWQ.slice(0,7),n=>n==='sw0'?260:40);show('sw0')}
  const tip=tipPt()||[br.left,br.top-200];sparkle(bc,tip[0],tip[1],16,1);for(let i=0;i<2;i++)gathers.push({flash:true,x:tip[0],y:tip[1],t:0,sp:.06,s:40+i*20});
  // 하늘(화면 위 바깥, 오른쪽 위)에서 대각선으로
  const sr=stage.getBoundingClientRect();meteors.push({x0:sr.right-6,y0:sr.top+sr.height*.06,x1:hx,y1:hy,t:0,sp:.05,hist:[],onHit:(x,y)=>hit([x,y])});
@@ -419,12 +427,10 @@ async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=pasteRect()
  // 부딪힘: 번쩍 + 별빛·달빛 파편이 사방으로 → 입력칸 글자 자리로 내려앉으며 글자 생성
  for(let i=0;i<3;i++)gathers.push({flash:true,x:ix,y:iy,t:0,sp:.03,s:70+i*45});gathers.push({ring:true,x:ix,y:iy+4,t:0,sp:.022});
  if(!APP)bar.animate([{transform:'translateY(0)'},{transform:'translateY(4px)'},{transform:'translateY(-2px)'},{transform:'translateY(0)'}],{duration:260});
- const before=APP?'':(bar.textContent?bar.textContent+' ':'');const s0=stage.getBoundingClientRect();
+ const s0=stage.getBoundingClientRect();
  burst(ix-s0.left,iy-s0.top,30,['#ffffff','#fff4c8','#e9dcff','#b9a0ff'],5,.12);
  // 흩어진 별빛이 그대로 글자 모양으로 모임(사용자 지시 2026-12-01): 입력칸 글꼴로 글자를 그려 점을 뽑고, 빛 조각 하나하나가 그 점으로 날아가 글자를 이룸 → 다 모이면 진짜 글자로 바뀜
- const cs=getComputedStyle(bar),fs=APP?Math.max(14,Math.min(22,br.height*.42)):parseFloat(cs.fontSize),font=(APP?'400':cs.fontWeight)+' '+fs+'px '+(APP?'sans-serif':cs.fontFamily);
- const mc=document.createElement('canvas').getContext('2d');mc.font=font;
- const x0=(APP&&br.cx!=null?br.cx:br.left+(APP?14:parseFloat(cs.paddingLeft)))+mc.measureText(before).width,tw=Math.ceil(mc.measureText(text).width)+4,th=Math.ceil(fs*1.5);
+ const x0=(APP&&br.cx!=null?br.cx:br.left+(APP?14:parseFloat(cs.paddingLeft)))+mc.measureText(before).width+off,tw=Math.ceil(mc.measureText(text).width)+4,th=Math.ceil(fs*1.5);
  mc.canvas.width=tw;mc.canvas.height=th;mc.font=font;mc.textBaseline='middle';mc.fillStyle='#000';mc.fillText(text,0,th/2);
  const px=mc.getImageData(0,0,tw,th).data,pts=[],step=Math.max(2,Math.round(fs/7));
  // 폰: 입력칸 글자가 작아 별빛 글자가 성기므로, 입력칸 바로 위에서 크게(G배) 모였다가 커서 자리로 작게 빨려 들어감
@@ -435,14 +441,17 @@ async function meteorPaste(text){const SWQ=seq('saveSwirl');const br=pasteRect()
   gathers.push({x0:ix+Math.cos(a)*8,y0:iy+Math.sin(a)*8,cx:ix+Math.cos(a)*r,cy:iy+Math.sin(a)*r*.6-50-Math.random()*40,t:-Math.random()*.3*(APP?.5:1),sp:(.026+Math.random()*.012)*(APP?2:1),s:1.1+Math.random()*1.2,dest:[gx,gy],small:sm,land:true,g:glyph})});// 폰: 처음 판(초당 120번 그려 2배 빠르던 속도)과 같게
  // 빛 조각이 거의 다 내려앉으면 바로 진짜 글자로 바꿈(별빛은 그 위에서 서서히 사라짐 → 끊김 없이 이어짐)
  await new Promise(r=>{const L=gathers.filter(q=>q.g===glyph),t0=performance.now();(function c(){if(L.filter(q=>q.t>=1).length>=L.length*(APP?.8:.9)||performance.now()-t0>T(APP?1200:2500))r();else requestAnimationFrame(c)})()});
- if(APP){glyph.swap=true;AY&&AY.paste(text);await wait(500);return}// 처음 판처럼 다 모이면 바로 진짜 글자// 폰: 별빛 글자를 잠깐 보여 준 뒤 진짜 글자로
- bar.textContent=before+text;const sp2=document.createElement('span');
- bar.innerHTML='';bar.append(document.createTextNode(before));sp2.textContent=text;sp2.style.textShadow='0 0 8px #c9b6ff,0 0 16px #9d86ff';bar.append(sp2);
+ await myTurn;/* 앞 글자가 먼저 들어간 뒤에 넣음 */
+ const unpend=()=>setTimeout(()=>{const i=pastePend.indexOf(me);if(i>=0)pastePend.splice(i,1)},350);/* 입력칸 커서 위치가 갱신될 틈을 두고 대기열에서 뺌 */
+ if(APP){glyph.swap=true;AY&&AY.paste(text);unpend();myDone();await wait(500);return}// 처음 판처럼 다 모이면 바로 진짜 글자// 폰: 별빛 글자를 잠깐 보여 준 뒤 진짜 글자로
+ const pre=bar.textContent?bar.textContent+' ':'';bar.textContent=pre+text;const sp2=document.createElement('span');
+ bar.innerHTML='';bar.append(document.createTextNode(pre));sp2.textContent=text;unpend();myDone();sp2.style.textShadow='0 0 8px #c9b6ff,0 0 16px #9d86ff';bar.append(sp2);
  glyph.swap=true;sp2.animate([{opacity:.35},{opacity:1}],{duration:T(330),easing:'ease-out'});
  bar.animate([{boxShadow:'0 0 0 0 #c9b6ff'},{boxShadow:'0 0 0 14px #c9b6ff00'}],{duration:700});
- await wait(500);sp2.style.transition='text-shadow .6s';sp2.style.textShadow='none';await wait(300)}
+ await wait(500);sp2.style.transition='text-shadow .6s';sp2.style.textShadow='none';await wait(300)
+ }finally{setTimeout(()=>{const j=pastePend.indexOf(me);if(j>=0)pastePend.splice(j,1)},400);myDone()}}/* 도중에 멈춰도 대기열이 막히지 않게 */
 // ---------- (이전) 꽃 따서 걸어가 심기 ----------
-async function pickClip(text){if(!open)return;if(seq('saveSwirl').length){if(state==='pick')return;busy=true;state='pick';cancel();const cp=document.getElementById('clipPanel');if(cp)cp.classList.add('dim');if(APP&&AY)AY.panelDim(true);await meteorPaste(text);if(cp)cp.classList.remove('dim');if(APP&&AY)AY.panelDim(false);busy=false;if(open){state='open';cancel();show('idle_k0')}return}// 목록 창은 그대로 두고(X로 닫음) 운석만 떨굼
+async function pickClip(text){if(!open)return;if(seq('saveSwirl').length){/* 꽃 목록은 흐리게 하지 않고 계속 누를 수 있게 둠: 누를 때마다 운석 하나씩 */const first=pasteCount===0;pasteCount++;busy=true;state='pick';if(first)cancel();try{await meteorPaste(text,first)}finally{pasteCount--}if(pasteCount===0){busy=false;if(open){state='open';cancel();show('idle_k0')}}return}// 목록 창은 그대로 두고(X로 닫음) 운석만 떨굼
  busy=true;state='pick';cancel();
  [...FL.children].forEach(sink);open=false;
  await once(seq('pick'),n=>n==='pick_k1'?380:120);
